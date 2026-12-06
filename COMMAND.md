@@ -60,25 +60,22 @@ flutter run --release -d 'DEVICE_ID'
 
 After changing a platform display name, rebuild and rerun the app so the launcher label picks up the native change.
 
-## 3. Format, analyze, and test
+## 3. Format and analyze
 
 ```sh
-dart format lib test
+dart format lib
 flutter analyze
-flutter test
-flutter test test/widget_test.dart
 ```
 
 For a repeatable CI check, restore the committed dependency versions and check formatting without rewriting files:
 
 ```sh
 flutter pub get --enforce-lockfile
-dart format --output=none --set-exit-if-changed lib test
+dart format --output=none --set-exit-if-changed lib
 flutter analyze --no-pub
-flutter test --no-pub
 ```
 
-The widget test exercises the sample-page shortcuts, the right-to-left swipe, and the first and last page controls. Before release, test a fresh installation in airplane mode on both platforms. Open pages 1, 2, 3, 42, and 604 and record any blank pages or missing glyphs. See [PLAN.md](PLAN.md) for the print-reference checks.
+Before release, test a fresh installation in airplane mode on both platforms. Open pages 1, 2, 3, 42, and 604 and record any blank pages or missing glyphs. See [PLAN.md](PLAN.md) for the print-reference checks.
 
 ## 4. Manage dependencies
 
@@ -175,7 +172,6 @@ If generated build files are stale, clear them and fetch dependencies again:
 flutter clean
 flutter pub get
 flutter analyze
-flutter test
 ```
 
 For a planned Flutter SDK update, update through the tool that installed your SDK, then rerun `flutter doctor -v`, the checks, and both platform builds. See the [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) for additional commands.

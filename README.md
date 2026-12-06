@@ -1,6 +1,6 @@
 # Ihkam
 
-A Flutter prototype for reading the 604-page Hafs Madinah Mushaf, one page at a time. The renderer uses the QCF fonts bundled with `qcf_quran_plus` and loads them into memory at startup.
+A Flutter prototype for reading the 604-page Hafs Madinah Mushaf, one page at a time. The reader uses the documented [`qcf_quran_plus` Mushaf widget and startup font loader](https://pub.dev/packages/qcf_quran_plus#mushaf-page-mode). The package extracts the bundled fonts on first launch and reuses them on later launches.
 
 With an Android or iOS device connected or a simulator running:
 
@@ -9,6 +9,6 @@ flutter pub get
 flutter run
 ```
 
-Swipe right to advance, or use the arrows. The buttons below the page counter jump directly to pages 1, 2, 3, 42, and 604 for verification.
+Swipe right to advance. Tap the surah, page, or juz at the top of the Mushaf to open the index. Search or browse the surah, juz, page, and quarter tabs to jump to a reading location.
 
-Run `flutter analyze` and `flutter test` to check the prototype locally. See [PLAN.md](PLAN.md) for the Phase 1 validation checklist.
+Run `flutter analyze` to check the prototype locally. See [PLAN.md](PLAN.md) for the Phase 1 validation checklist.
