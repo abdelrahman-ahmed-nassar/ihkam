@@ -1,1 +1,0 @@
-https://api-docs.quran.foundation/
