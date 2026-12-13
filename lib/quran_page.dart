@@ -78,7 +78,7 @@ class _QuranPageState extends State<QuranPage> {
   Widget build(BuildContext context) {
     final meta = _currentMeta();
     final surahLabel =
-        '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)} (${convertToArabicNumber('${getVerseCount(meta.surah)}')})';
+        '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}';
     final pageLabel = convertToArabicNumber('$_currentPage');
     final juzLabel = 'الجزء ${convertToArabicNumber('${meta.juz}')}';
 
