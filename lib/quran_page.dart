@@ -84,11 +84,10 @@ class _QuranPageState extends State<QuranPage> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Directionality(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Directionality(
               textDirection: TextDirection.rtl,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -120,32 +119,41 @@ class _QuranPageState extends State<QuranPage> {
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final mq = MediaQuery.of(context);
-                return MediaQuery(
-                  data: mq.copyWith(
-                    size: constraints.biggest,
-                    padding: EdgeInsets.zero,
-                  ),
-                  child: PageviewQuran(
-                    controller: _pageController,
-                    initialPageNumber: _currentPage,
-                    sp: 1.sp,
-                    h: 1.h,
-                    theme: const QcfThemeData(verseHeight: 2.0),
-                    onPageChanged: (page) {
-                      setState(() => _currentPage = page);
-                      _savePage(page);
-                    },
-                  ),
-                );
-              },
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final mq = MediaQuery.of(context);
+                  final baseFontSize = mq.size.width < 360
+                      ? 20.0
+                      : mq.size.width >= 600
+                          ? 15.0
+                          : 23.1;
+                  final verseHeight =
+                      ((constraints.maxHeight * 0.97) /
+                              (15 * baseFontSize * 1.sp * 1.h))
+                          .clamp(1.0, 2.35);
+                  return MediaQuery(
+                    data: mq.copyWith(
+                      size: constraints.biggest,
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: PageviewQuran(
+                      controller: _pageController,
+                      initialPageNumber: _currentPage,
+                      sp: 1.sp,
+                      h: 1.h,
+                      theme: QcfThemeData(verseHeight: verseHeight),
+                      onPageChanged: (page) {
+                        setState(() => _currentPage = page);
+                        _savePage(page);
+                      },
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
