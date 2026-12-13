@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ihkam_mobile/main.dart';
+import 'package:ihkam_mobile/quran_page.dart';
 import 'package:qcf_quran/qcf_quran.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final deviceSizes = <String, Size>{
@@ -31,4 +33,23 @@ void main() {
       expect(rect.bottom, lessThanOrEqualTo(entry.value.height + 0.01));
     });
   }
+
+  testWidgets('resumes on initialPageNumber and saves on page change', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const MyApp(initialPageNumber: 42));
+    await tester.pump();
+
+    final page = tester.widget<QcfPage>(find.byType(QcfPage));
+    expect(page.pageNumber, 42);
+
+    // PageviewQuran uses RTL horizontal paging: dragging right advances page.
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt(QuranPage.lastPageKey), 43);
+  });
 }

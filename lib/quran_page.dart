@@ -1,79 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:qcf_quran/qcf_quran.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class QuranPage extends StatefulWidget {
-  const QuranPage({super.key});
+class QuranPage extends StatelessWidget {
+  static const lastPageKey = 'last_read_page';
 
-  @override
-  State<QuranPage> createState() => _QuranPageState();
-}
+  final int initialPageNumber;
 
-class _QuranPageState extends State<QuranPage> {
-  /// Reference viewport that `qcf_quran`'s per-page font table and line
-  /// heights are calibrated against.
-  static const Size _mushafDesignSize = Size(
-    392.72727272727275,
-    800.7272727272727,
-  );
+  const QuranPage({super.key, this.initialPageNumber = 1});
 
-  static const QcfThemeData _mushafTheme = QcfThemeData(
-    verseHeight: 2.0,
-  );
+  static int clampPage(int? page) => (page ?? 1).clamp(1, totalPagesCount);
 
-  late final PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: 0);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
+  Future<void> _savePage(int page) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(lastPageKey, page);
   }
 
   @override
   Widget build(BuildContext context) {
-    final baseMediaQuery = MediaQuery.of(context);
-
     return Scaffold(
-      backgroundColor: _mushafTheme.pageBackgroundColor,
-      body: SafeArea(
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: totalPagesCount,
-            onPageChanged: (index) {
-              debugPrint('Current page: ${index + 1}');
-            },
-            itemBuilder: (context, index) {
-              return Center(
-                child: FittedBox(
-                  fit: BoxFit.contain,
-                  child: SizedBox(
-                    width: _mushafDesignSize.width,
-                    height: _mushafDesignSize.height,
-                    child: MediaQuery(
-                      data: baseMediaQuery.copyWith(
-                        size: _mushafDesignSize,
-                        padding: EdgeInsets.zero,
-                        viewPadding: EdgeInsets.zero,
-                        textScaler: const TextScaler.linear(1),
-                      ),
-                      child: QcfPage(
-                        pageNumber: index + 1,
-                        theme: _mushafTheme,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
+      body: PageviewQuran(
+        initialPageNumber: clampPage(initialPageNumber),
+        sp: 1.sp,
+        h: 1.h,
+        theme: const QcfThemeData(verseHeight: 2.0),
+        onPageChanged: _savePage,
       ),
     );
   }
