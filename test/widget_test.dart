@@ -52,4 +52,38 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(QuranPage.lastPageKey), 43);
   });
+
+  testWidgets('opens index from top HUD and jumps to selected surah', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pump();
+
+    // Tap the surah item in the top HUD bar.
+    await tester.tap(find.textContaining('الفاتحة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الفهرس'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('السورة'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('الجزء'), findsOneWidget);
+    expect(find.text('الصفحة'), findsOneWidget);
+
+    // Select Surah Al-Baqarah (page 2).
+    await tester.tap(find.text('٢. البقرة'));
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<QcfPage>(find.byType(QcfPage));
+    expect(page.pageNumber, 2);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt(QuranPage.lastPageKey), 2);
+  });
 }
