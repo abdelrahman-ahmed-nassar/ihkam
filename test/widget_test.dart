@@ -9,6 +9,7 @@ import 'package:ihkam/features/memorization/data/observation_repository.dart';
 import 'package:ihkam/features/memorization/models/memorization_observation.dart';
 import 'package:ihkam/features/memorization/utils/flashcard_text_helper.dart';
 import 'package:ihkam/features/memorization/utils/observation_text_helper.dart';
+import 'package:ihkam/features/mushaf/data/tadabbur_repository.dart';
 import 'package:ihkam/features/mushaf/pages/quran_page.dart';
 import 'package:ihkam/features/mushaf/widgets/mushaf_page.dart';
 import 'package:ihkam/main.dart';
@@ -608,5 +609,126 @@ void main() {
       find.textContaining('لا توجد مواضع إحكام مسجلة في هذه الآية'),
       findsOneWidget,
     );
+  });
+
+  test('TadabburRepository saves, updates, and deletes ayah notes', () async {
+    expect(await TadabburRepository.instance.getForAyah(2, 255), isNull);
+
+    await TadabburRepository.instance.saveForAyah(
+      surah: 2,
+      verse: 255,
+      note: 'آية الكرسي',
+    );
+    var loaded = await TadabburRepository.instance.getForAyah(2, 255);
+    expect(loaded?.note, 'آية الكرسي');
+
+    await TadabburRepository.instance.saveForAyah(
+      surah: 2,
+      verse: 255,
+      note: 'تحديث التدبر',
+    );
+    loaded = await TadabburRepository.instance.getForAyah(2, 255);
+    expect(loaded?.note, 'تحديث التدبر');
+
+    await TadabburRepository.instance.saveForAyah(
+      surah: 2,
+      verse: 255,
+      note: '   ',
+    );
+    expect(await TadabburRepository.instance.getForAyah(2, 255), isNull);
+  });
+
+  testWidgets('Tadabbur tab saves, reloads, and deletes ayah reflection', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    final mushafRichText = find.descendant(
+      of: find.byType(MushafPage),
+      matching: find.byType(RichText),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(mushafRichText.first);
+    final wordBoxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 2, extentOffset: 3),
+    );
+    final wordGlobalCenter = paragraph.localToGlobal(wordBoxes.first.toRect().center);
+
+    await tester.tapAt(wordGlobalCenter);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('التدبر'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'تأمل في الفاتحة');
+    await tester.tap(find.text('حفظ التدبر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تم الحفظ'), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+
+    // Close and re-open the ayah modal to verify persistence.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(wordGlobalCenter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التدبر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تأمل في الفاتحة'), findsOneWidget);
+
+    // Delete the Tadabbur note.
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('تأمل في الفاتحة'), findsNothing);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+  });
+
+  testWidgets('opens التدبر from sidebar drawer, filters by surah, and jumps to page', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await TadabburRepository.instance.saveForAyah(
+      surah: 1,
+      verse: 2,
+      note: 'تدبر في الفاتحة',
+    );
+    await TadabburRepository.instance.saveForAyah(
+      surah: 2,
+      verse: 255,
+      note: 'تدبر في آية الكرسي',
+    );
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التدبر'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تدبر في الفاتحة'), findsOneWidget);
+    expect(find.text('تدبر في آية الكرسي'), findsOneWidget);
+
+    // Filter by Surah Al-Baqarah.
+    await tester.tap(find.text('السورة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('٢. البقرة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تدبر في الفاتحة'), findsNothing);
+    expect(find.text('تدبر في آية الكرسي'), findsOneWidget);
+
+    // Tap the card to jump to Al-Baqarah 255 (page 42) and open its Tadabbur tab.
+    await tester.tap(find.text('تدبر في آية الكرسي'));
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<MushafPage>(find.byType(MushafPage));
+    expect(page.pageNumber, 42);
+    expect(find.text('حفظ التدبر'), findsOneWidget);
+    expect(find.text('تدبر في آية الكرسي'), findsOneWidget);
   });
 }

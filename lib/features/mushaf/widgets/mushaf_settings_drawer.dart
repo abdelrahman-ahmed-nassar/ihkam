@@ -7,6 +7,7 @@ class MushafSettingsDrawer extends StatelessWidget {
   final bool showMarkers;
   final ValueChanged<bool> onChangedShowMarkers;
   final VoidCallback onOpenReviewList;
+  final VoidCallback onOpenTadabbur;
   final VoidCallback onOpenAnalytics;
   final VoidCallback onOpenFlashcards;
 
@@ -15,6 +16,7 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.showMarkers,
     required this.onChangedShowMarkers,
     required this.onOpenReviewList,
+    required this.onOpenTadabbur,
     required this.onOpenAnalytics,
     required this.onOpenFlashcards,
   });
@@ -92,6 +94,28 @@ class MushafSettingsDrawer extends StatelessWidget {
                 onTap: () {
                   Navigator.of(context).pop();
                   onOpenReviewList();
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.lightbulb_outline,
+                  color: AppColors.ink,
+                ),
+                title: const Text(
+                  'التدبر',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_left,
+                  color: AppColors.mutedInk,
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenTadabbur();
                 },
               ),
               ListTile(

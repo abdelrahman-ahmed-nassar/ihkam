@@ -8,6 +8,7 @@ import '../../../core/widgets/sheet_handle.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/utils/observation_text_helper.dart';
 import '../../memorization/widgets/observation_action_sheet.dart';
+import 'ayah_tadabbur_tab.dart';
 
 /// Shows a modal bottom sheet for the tapped ayah with 4 tabs:
 /// observations in the ayah, Tafsir, Mutashabihat, and Tadabbur.
@@ -16,6 +17,7 @@ Future<void> showAyahDetailSheet({
   required int pageNumber,
   required int surah,
   required int verse,
+  int initialTabIndex = 0,
   required ValueListenable<List<MemorizationObservation>> observationsListenable,
   required Future<void> Function(
     MemorizationObservation observation,
@@ -36,6 +38,7 @@ Future<void> showAyahDetailSheet({
       pageNumber: pageNumber,
       surah: surah,
       verse: verse,
+      initialTabIndex: initialTabIndex,
       observationsListenable: observationsListenable,
       onUpdateObservation: onUpdateObservation,
       onDeleteObservation: onDeleteObservation,
@@ -47,6 +50,7 @@ class _AyahDetailContent extends StatelessWidget {
   final int pageNumber;
   final int surah;
   final int verse;
+  final int initialTabIndex;
   final ValueListenable<List<MemorizationObservation>> observationsListenable;
   final Future<void> Function(
     MemorizationObservation observation,
@@ -60,6 +64,7 @@ class _AyahDetailContent extends StatelessWidget {
     required this.pageNumber,
     required this.surah,
     required this.verse,
+    required this.initialTabIndex,
     required this.observationsListenable,
     required this.onUpdateObservation,
     required this.onDeleteObservation,
@@ -70,16 +75,25 @@ class _AyahDetailContent extends StatelessWidget {
     final surahName = getSurahNameArabic(surah);
     final verseLabel = convertToArabicNumber('$verse');
     final ayahQcf = getVerseQCF(surah, verse, verseEndSymbol: true);
-    final sheetHeight = MediaQuery.sizeOf(context).height * 0.65;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final maxAvailable = screenHeight - bottomInset - 48;
+    final sheetHeight = (screenHeight * 0.65).clamp(
+      240.0,
+      maxAvailable > 240.0 ? maxAvailable : 240.0,
+    );
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: sheetHeight,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: SizedBox(
+            height: sheetHeight,
           child: DefaultTabController(
             length: 4,
+            initialIndex: initialTabIndex,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -160,16 +174,14 @@ class _AyahDetailContent extends StatelessWidget {
                         icon: Icons.compare_arrows_outlined,
                         title: 'المتشابهات',
                       ),
-                      const _ComingSoonTab(
-                        icon: Icons.lightbulb_outline,
-                        title: 'التدبر',
-                      ),
+                      AyahTadabburTab(surah: surah, verse: verse),
                     ],
                   ),
                 ),
               ],
             ),
           ),
+        ),
         ),
       ),
     );

@@ -8,10 +8,12 @@ import '../../memorization/pages/analytics_page.dart';
 import '../../memorization/pages/flashcards_page.dart';
 import '../../memorization/pages/observations_page.dart';
 import '../controllers/mushaf_observation_controller.dart';
+import '../widgets/ayah_detail_sheet.dart';
 import '../widgets/index_sheet/quran_index_sheet.dart';
 import '../widgets/mushaf_page.dart';
 import '../widgets/mushaf_settings_drawer.dart';
 import '../widgets/mushaf_top_hud.dart';
+import 'tadabbur_list_page.dart';
 
 class QuranPage extends StatefulWidget {
   static const lastPageKey = MushafObservationController.lastPageKey;
@@ -78,6 +80,43 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openObservations() =>
       _pushAndJumpIfSelected(const ObservationsPage(), reloadCache: true);
 
+  Future<void> _openTadabbur() async {
+    final result = await Navigator.of(context)
+        .push<({int pageNumber, int surah, int verse})>(
+      MaterialPageRoute(builder: (_) => const TadabburListPage()),
+    );
+    if (!mounted || result == null) return;
+
+    final targetPage = QuranPage.clampPage(result.pageNumber);
+    if (targetPage != _currentPage) {
+      _pageController.jumpToPage(targetPage - 1);
+    }
+    await _controller.loadPage(targetPage);
+    if (!mounted) return;
+
+    final obsNotifier = ValueNotifier(_controller.observationsForPage(targetPage));
+    void syncObs() {
+      obsNotifier.value = _controller.observationsForPage(targetPage);
+    }
+
+    _controller.addListener(syncObs);
+    try {
+      await showAyahDetailSheet(
+        context: context,
+        pageNumber: targetPage,
+        surah: result.surah,
+        verse: result.verse,
+        initialTabIndex: 3,
+        observationsListenable: obsNotifier,
+        onUpdateObservation: _controller.updateObservation,
+        onDeleteObservation: _controller.deleteObservation,
+      );
+    } finally {
+      _controller.removeListener(syncObs);
+      obsNotifier.dispose();
+    }
+  }
+
   Future<void> _openFlashcards() =>
       _pushAndJumpIfSelected(const FlashcardsPage());
 
@@ -123,6 +162,7 @@ class _QuranPageState extends State<QuranPage> {
             showMarkers: _controller.showMarkers,
             onChangedShowMarkers: _controller.setShowMarkers,
             onOpenReviewList: _openObservations,
+            onOpenTadabbur: _openTadabbur,
             onOpenAnalytics: _openAnalytics,
             onOpenFlashcards: _openFlashcards,
           ),

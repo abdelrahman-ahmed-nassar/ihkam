@@ -6,8 +6,9 @@ import '../quran/quran_metadata.dart';
 /// Central SQLite connection manager and schema lifecycle for the app.
 class AppDatabase {
   static const dbName = 'ihkam.db';
-  static const dbVersion = 5;
+  static const dbVersion = 6;
   static const tableObservations = 'observations';
+  static const tableTadabbur = 'tadabbur_notes';
 
   static AppDatabase instance = AppDatabase._();
 
@@ -65,6 +66,7 @@ class AppDatabase {
             'CREATE INDEX idx_observations_surah '
             'ON $tableObservations(start_surah)',
           );
+          await _createTadabburTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -134,6 +136,9 @@ class AppDatabase {
               'ON $tableObservations(start_surah)',
             );
           }
+          if (oldVersion < 6) {
+            await _createTadabburTable(db);
+          }
         },
       );
       _db = opened;
@@ -141,6 +146,18 @@ class AppDatabase {
     } finally {
       _openingFuture = null;
     }
+  }
+
+  Future<void> _createTadabburTable(Database db) {
+    return db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableTadabbur (
+        global_ayah INTEGER PRIMARY KEY,
+        surah INTEGER NOT NULL,
+        verse INTEGER NOT NULL,
+        note TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> close() async {
