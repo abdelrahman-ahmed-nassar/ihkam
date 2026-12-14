@@ -87,6 +87,7 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
               const SizedBox(height: 12),
               TabBar(
                 controller: _tabController,
+                indicatorSize: TabBarIndicatorSize.tab,
                 labelColor: AppColors.ink,
                 unselectedLabelColor: AppColors.mutedInk,
                 labelStyle: const TextStyle(
