@@ -1,4 +1,4 @@
-package com.example.ihkam_mobile
+package com.aanassar.ihkam
 
 import io.flutter.embedding.android.FlutterActivity
 
