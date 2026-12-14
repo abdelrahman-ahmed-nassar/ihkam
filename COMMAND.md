@@ -175,3 +175,8 @@ flutter analyze
 ```
 
 For a planned Flutter SDK update, update through the tool that installed your SDK, then rerun `flutter doctor -v`, the checks, and both platform builds. See the [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) for additional commands.
+
+
+flutter run --release -d 00008110-00155852147B601E
+
+  

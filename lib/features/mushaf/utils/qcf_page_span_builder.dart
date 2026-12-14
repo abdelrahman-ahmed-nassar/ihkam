@@ -171,13 +171,30 @@ class QcfPageData {
       wordIdx += 1;
 
       if (verse.isFirstVerseOnPage && wordIdx == 1) {
-        spans.add(const TextSpan(text: '\u200A'));
+        final nextPos = WordPosition(
+          surah: verse.surah,
+          verse: verse.verse,
+          wordIndex: 1,
+        );
+        final hairSpaceBg =
+            bgColor != null && wordBackgroundColor(nextPos) == bgColor
+                ? bgColor
+                : null;
+        spans.add(
+          TextSpan(
+            text: '\u200A',
+            style: hairSpaceBg != null
+                ? TextStyle(backgroundColor: hairSpaceBg)
+                : null,
+          ),
+        );
         offset += 1;
       }
     }
 
     final verseEndBg =
         verseEndBackgroundColor(verse.surah, verse.verse, wordIdx);
+    final effectiveVerseEndBg = theme.verseNumberBackgroundColor ?? verseEndBg;
     spans.add(
       TextSpan(
         text: verse.verseNumberQcf,
@@ -185,8 +202,11 @@ class QcfPageData {
           fontFamily: pageData.pageFont,
           package: 'qcf_quran',
           color: theme.verseNumberColor,
-          height: theme.verseNumberHeight * h,
-          backgroundColor: theme.verseNumberBackgroundColor ?? verseEndBg,
+          // Inherit the parent line height when highlighted so the background
+          // band matches surrounding words without top/bottom white notches.
+          height:
+              effectiveVerseEndBg != null ? null : theme.verseNumberHeight * h,
+          backgroundColor: effectiveVerseEndBg,
         ),
       ),
     );

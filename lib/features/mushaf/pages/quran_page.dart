@@ -237,6 +237,7 @@ class _QuranPageState extends State<QuranPage> {
       child: Scaffold(
         key: _scaffoldKey,
         backgroundColor: Colors.white,
+        drawerEdgeDragWidth: 0,
         drawer: MushafSettingsDrawer(
           showMarkers: _showMarkers,
           onChangedShowMarkers: _setShowMarkers,
