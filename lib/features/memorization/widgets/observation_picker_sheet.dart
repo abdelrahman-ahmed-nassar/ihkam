@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../models/memorization_observation.dart';
+import '../utils/observation_text_helper.dart';
+import 'observation_note_field.dart';
+import 'observation_type_button.dart';
+
+/// Shows a bottom sheet to record an [ObservationType] and optional note for
+/// a selected word range `[a, b]` on [pageNumber].
+Future<({ObservationType type, String? note})?> showObservationPickerSheet({
+  required BuildContext context,
+  required int pageNumber,
+  required WordPosition a,
+  required WordPosition b,
+}) {
+  final preview = MemorizationObservation.normalized(
+    pageNumber: pageNumber,
+    a: a,
+    b: b,
+    type: ObservationType.mistake,
+  );
+  final snippet = extractObservationQcfSnippet(preview);
+
+  return showModalBottomSheet<({ObservationType type, String? note})>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.paperBg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => _ObservationPickerContent(
+      pageNumber: pageNumber,
+      snippet: snippet,
+    ),
+  );
+}
+
+class _ObservationPickerContent extends StatefulWidget {
+  final int pageNumber;
+  final String snippet;
+
+  const _ObservationPickerContent({
+    required this.pageNumber,
+    required this.snippet,
+  });
+
+  @override
+  State<_ObservationPickerContent> createState() =>
+      _ObservationPickerContentState();
+}
+
+class _ObservationPickerContentState extends State<_ObservationPickerContent> {
+  final _noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  String? _trimmedNote() {
+    final text = _noteController.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHandle(),
+              const SizedBox(height: 14),
+              const Text(
+                'تسجيل موضع',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              if (widget.snippet.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  widget.snippet,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: qcfPageFont(widget.pageNumber),
+                    package: 'qcf_quran',
+                    fontSize: 22,
+                    color: AppColors.ink,
+                    height: 1.6,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              ObservationNoteField(controller: _noteController),
+              const SizedBox(height: 14),
+              Row(
+                children: ObservationType.values.map((type) {
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ObservationTypeButton(
+                        type: type,
+                        onTap: () => Navigator.of(context).pop(
+                          (type: type, note: _trimmedNote()),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

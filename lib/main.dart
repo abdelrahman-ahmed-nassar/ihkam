@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'quran_page.dart';
+import 'features/mushaf/pages/quran_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

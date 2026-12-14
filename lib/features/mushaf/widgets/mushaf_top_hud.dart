@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_colors.dart';
+
+/// Top HUD bar showing Surah, Page, Highlights shortcut, and Juz.
+class MushafTopHud extends StatelessWidget {
+  final String surahLabel;
+  final String pageLabel;
+  final String juzLabel;
+  final VoidCallback onOpenSettings;
+  final void Function(int tabIndex) onOpenIndex;
+
+  const MushafTopHud({
+    super.key,
+    required this.surahLabel,
+    required this.pageLabel,
+    required this.juzLabel,
+    required this.onOpenSettings,
+    required this.onOpenIndex,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: const Icon(
+                Icons.menu,
+                size: 20,
+                color: AppColors.ink,
+              ),
+              tooltip: 'الإعدادات',
+              onPressed: onOpenSettings,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _HudTapItem(
+                  label: surahLabel,
+                  onTap: () => onOpenIndex(0),
+                ),
+              ),
+            ),
+            _HudTapItem(
+              label: pageLabel,
+              onTap: () => onOpenIndex(2),
+            ),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _HudTapItem(
+                  label: juzLabel,
+                  onTap: () => onOpenIndex(1),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HudTapItem extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _HudTapItem({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.ink,
+            fontWeight: FontWeight.w500,
+            decoration: TextDecoration.underline,
+            decorationStyle: TextDecorationStyle.dotted,
+            decorationColor: Color(0xFFA89F92),
+          ),
+        ),
+      ),
+    );
+  }
+}

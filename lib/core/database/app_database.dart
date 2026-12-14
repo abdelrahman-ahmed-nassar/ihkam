@@ -1,0 +1,151 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import '../quran/quran_metadata.dart';
+
+/// Central SQLite connection manager and schema lifecycle for the app.
+class AppDatabase {
+  static const dbName = 'ihkam.db';
+  static const dbVersion = 5;
+  static const tableObservations = 'observations';
+
+  static AppDatabase instance = AppDatabase._();
+
+  Database? _db;
+  Future<Database>? _openingFuture;
+  final String? _customPath;
+
+  AppDatabase._([this._customPath]);
+
+  /// Creates an isolated database instance (e.g. [inMemoryDatabasePath] in tests).
+  factory AppDatabase.withPath(String path) => AppDatabase._(path);
+
+  Future<Database> get database {
+    final existing = _db;
+    if (existing != null && existing.isOpen) return Future.value(existing);
+    return _openingFuture ??= _open();
+  }
+
+  Future<Database> _open() async {
+    try {
+      final dbPath = _customPath ?? p.join(await getDatabasesPath(), dbName);
+      final opened = await openDatabase(
+        dbPath,
+        version: dbVersion,
+        onCreate: (db, version) async {
+          await db.execute('''
+            CREATE TABLE $tableObservations (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              session_id INTEGER,
+              page_number INTEGER NOT NULL,
+              start_surah INTEGER NOT NULL,
+              start_verse INTEGER NOT NULL,
+              start_word INTEGER NOT NULL,
+              end_surah INTEGER NOT NULL,
+              end_verse INTEGER NOT NULL,
+              end_word INTEGER NOT NULL,
+              start_global_ayah INTEGER NOT NULL,
+              end_global_ayah INTEGER NOT NULL,
+              category TEXT NOT NULL,
+              note TEXT,
+              created_at TEXT NOT NULL
+            )
+          ''');
+          await db.execute(
+            'CREATE INDEX idx_observations_page ON $tableObservations(page_number)',
+          );
+          await db.execute(
+            'CREATE INDEX idx_observations_session ON $tableObservations(session_id)',
+          );
+          await db.execute(
+            'CREATE INDEX idx_observations_global_ayah '
+            'ON $tableObservations(start_global_ayah, end_global_ayah)',
+          );
+          await db.execute(
+            'CREATE INDEX idx_observations_surah '
+            'ON $tableObservations(start_surah)',
+          );
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_highlights_session '
+              'ON highlights(session_id)',
+            );
+          }
+          if (oldVersion < 3) {
+            await db.execute(
+              'ALTER TABLE highlights RENAME TO $tableObservations',
+            );
+            await db.execute('DROP INDEX IF EXISTS idx_highlights_page');
+            await db.execute('DROP INDEX IF EXISTS idx_highlights_session');
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_observations_page '
+              'ON $tableObservations(page_number)',
+            );
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_observations_session '
+              'ON $tableObservations(session_id)',
+            );
+          }
+          if (oldVersion < 4) {
+            await db.execute(
+              'ALTER TABLE $tableObservations '
+              'ADD COLUMN start_global_ayah INTEGER NOT NULL DEFAULT 1',
+            );
+            await db.execute(
+              'ALTER TABLE $tableObservations '
+              'ADD COLUMN end_global_ayah INTEGER NOT NULL DEFAULT 1',
+            );
+            final rows = await db.query(
+              tableObservations,
+              columns: [
+                'id',
+                'start_surah',
+                'start_verse',
+                'end_surah',
+                'end_verse',
+              ],
+            );
+            for (final row in rows) {
+              final startG = globalAyahId(
+                row['start_surah'] as int,
+                row['start_verse'] as int,
+              );
+              final endG = globalAyahId(
+                row['end_surah'] as int,
+                row['end_verse'] as int,
+              );
+              await db.update(
+                tableObservations,
+                {'start_global_ayah': startG, 'end_global_ayah': endG},
+                where: 'id = ?',
+                whereArgs: [row['id']],
+              );
+            }
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_observations_global_ayah '
+              'ON $tableObservations(start_global_ayah, end_global_ayah)',
+            );
+          }
+          if (oldVersion < 5) {
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_observations_surah '
+              'ON $tableObservations(start_surah)',
+            );
+          }
+        },
+      );
+      _db = opened;
+      return opened;
+    } finally {
+      _openingFuture = null;
+    }
+  }
+
+  Future<void> close() async {
+    _openingFuture = null;
+    await _db?.close();
+    _db = null;
+  }
+}
