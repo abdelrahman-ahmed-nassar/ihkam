@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ihkam/core/database/app_database.dart';
 import 'package:ihkam/core/quran/quran_metadata.dart';
@@ -502,5 +503,110 @@ void main() {
     await tester.tap(find.text('السابق'));
     await tester.pumpAndSettle();
     expect(find.text('١ / ٢'), findsOneWidget);
+  });
+
+  testWidgets('tapping an ayah opens 4-tab ayah modal and ignores non-ayah area', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await ObservationRepository.instance.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 1,
+        a: const WordPosition(surah: 1, verse: 1, wordIndex: 0),
+        b: const WordPosition(surah: 1, verse: 7, wordIndex: 0),
+        type: ObservationType.mistake,
+        note: 'ملاحظة ممتدة',
+      ),
+    );
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    final mushafRichText = find.descendant(
+      of: find.byType(MushafPage),
+      matching: find.byType(RichText),
+    );
+    final textRect = tester.getRect(mushafRichText.first);
+
+    // Tapping empty spacer above Al-Fatihah should not open the ayah modal.
+    await tester.tapAt(textRect.topLeft + const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('التفسير'), findsNothing);
+
+    // Tapping on an ayah word opens the 4-tab ayah modal.
+    final paragraph = tester.renderObject<RenderParagraph>(mushafRichText.first);
+    final wordBoxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 2, extentOffset: 3),
+    );
+    expect(wordBoxes, isNotEmpty);
+    final wordGlobalCenter = paragraph.localToGlobal(wordBoxes.first.toRect().center);
+
+    await tester.tapAt(wordGlobalCenter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('مواضع الإحكام'), findsOneWidget);
+    expect(find.text('التفسير'), findsOneWidget);
+    expect(find.text('المتشابهات'), findsOneWidget);
+    expect(find.text('التدبر'), findsOneWidget);
+    expect(find.text('ملاحظة ممتدة'), findsOneWidget);
+
+    await tester.tap(find.text('التفسير'));
+    await tester.pumpAndSettle();
+    expect(find.text('قريباً'), findsOneWidget);
+  });
+
+  testWidgets('editing or deleting observation from ayah modal refreshes list', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await ObservationRepository.instance.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 1,
+        a: const WordPosition(surah: 1, verse: 1, wordIndex: 0),
+        b: const WordPosition(surah: 1, verse: 7, wordIndex: 0),
+        type: ObservationType.mistake,
+        note: 'ملاحظة قابلة للتعديل',
+      ),
+    );
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    final mushafRichText = find.descendant(
+      of: find.byType(MushafPage),
+      matching: find.byType(RichText),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(mushafRichText.first);
+    final wordBoxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 2, extentOffset: 3),
+    );
+    expect(wordBoxes, isNotEmpty);
+    final wordGlobalCenter = paragraph.localToGlobal(wordBoxes.first.toRect().center);
+
+    await tester.tapAt(wordGlobalCenter);
+    await tester.pumpAndSettle();
+
+    // Tap the observation card to open ObservationActionSheet.
+    await tester.tap(find.text('ملاحظة قابلة للتعديل'));
+    await tester.pumpAndSettle();
+    expect(find.text('حفظ الملاحظة'), findsOneWidget);
+
+    // Change type to hesitation; action sheet closes and ayah modal refreshes.
+    await tester.tap(find.text('تردد'));
+    await tester.pumpAndSettle();
+    expect(find.text('حفظ الملاحظة'), findsNothing);
+    expect(find.text('تردد'), findsOneWidget);
+
+    // Re-open action sheet and delete the observation.
+    await tester.tap(find.text('ملاحظة قابلة للتعديل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ملاحظة قابلة للتعديل'), findsNothing);
+    expect(
+      find.textContaining('لا توجد مواضع إحكام مسجلة في هذه الآية'),
+      findsOneWidget,
+    );
   });
 }

@@ -1,0 +1,377 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:qcf_quran/qcf_quran.dart';
+
+import '../../../core/quran/quran_metadata.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/sheet_handle.dart';
+import '../../memorization/models/memorization_observation.dart';
+import '../../memorization/utils/observation_text_helper.dart';
+import '../../memorization/widgets/observation_action_sheet.dart';
+
+/// Shows a modal bottom sheet for the tapped ayah with 4 tabs:
+/// observations in the ayah, Tafsir, Mutashabihat, and Tadabbur.
+Future<void> showAyahDetailSheet({
+  required BuildContext context,
+  required int pageNumber,
+  required int surah,
+  required int verse,
+  required ValueListenable<List<MemorizationObservation>> observationsListenable,
+  required Future<void> Function(
+    MemorizationObservation observation,
+    ObservationType type,
+    String? note,
+  ) onUpdateObservation,
+  required Future<void> Function(MemorizationObservation observation)
+      onDeleteObservation,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.paperBg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => _AyahDetailContent(
+      pageNumber: pageNumber,
+      surah: surah,
+      verse: verse,
+      observationsListenable: observationsListenable,
+      onUpdateObservation: onUpdateObservation,
+      onDeleteObservation: onDeleteObservation,
+    ),
+  );
+}
+
+class _AyahDetailContent extends StatelessWidget {
+  final int pageNumber;
+  final int surah;
+  final int verse;
+  final ValueListenable<List<MemorizationObservation>> observationsListenable;
+  final Future<void> Function(
+    MemorizationObservation observation,
+    ObservationType type,
+    String? note,
+  ) onUpdateObservation;
+  final Future<void> Function(MemorizationObservation observation)
+      onDeleteObservation;
+
+  const _AyahDetailContent({
+    required this.pageNumber,
+    required this.surah,
+    required this.verse,
+    required this.observationsListenable,
+    required this.onUpdateObservation,
+    required this.onDeleteObservation,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final surahName = getSurahNameArabic(surah);
+    final verseLabel = convertToArabicNumber('$verse');
+    final ayahQcf = getVerseQCF(surah, verse, verseEndSymbol: true);
+    final sheetHeight = MediaQuery.sizeOf(context).height * 0.65;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: sheetHeight,
+          child: DefaultTabController(
+            length: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                const SheetHandle(),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '$surahName • آية $verseLabel',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      if (ayahQcf.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          ayahQcf,
+                          maxLines: 2,
+                          overflow: TextOverflow.fade,
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                            fontFamily: qcfPageFont(pageNumber),
+                            package: 'qcf_quran',
+                            fontSize: 20,
+                            color: AppColors.ink,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.center,
+                  labelPadding: EdgeInsets.symmetric(horizontal: 12),
+                  labelColor: AppColors.accentGreen,
+                  unselectedLabelColor: AppColors.mutedInk,
+                  indicatorColor: AppColors.accentGreen,
+                  dividerColor: AppColors.borderSubtle,
+                  labelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  tabs: [
+                    Tab(text: 'مواضع الإحكام'),
+                    Tab(text: 'التفسير'),
+                    Tab(text: 'المتشابهات'),
+                    Tab(text: 'التدبر'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _AyahObservationsTab(
+                        surah: surah,
+                        verse: verse,
+                        observationsListenable: observationsListenable,
+                        onUpdateObservation: onUpdateObservation,
+                        onDeleteObservation: onDeleteObservation,
+                      ),
+                      const _ComingSoonTab(
+                        icon: Icons.menu_book_outlined,
+                        title: 'التفسير',
+                      ),
+                      const _ComingSoonTab(
+                        icon: Icons.compare_arrows_outlined,
+                        title: 'المتشابهات',
+                      ),
+                      const _ComingSoonTab(
+                        icon: Icons.lightbulb_outline,
+                        title: 'التدبر',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AyahObservationsTab extends StatelessWidget {
+  final int surah;
+  final int verse;
+  final ValueListenable<List<MemorizationObservation>> observationsListenable;
+  final Future<void> Function(
+    MemorizationObservation observation,
+    ObservationType type,
+    String? note,
+  ) onUpdateObservation;
+  final Future<void> Function(MemorizationObservation observation)
+      onDeleteObservation;
+
+  const _AyahObservationsTab({
+    required this.surah,
+    required this.verse,
+    required this.observationsListenable,
+    required this.onUpdateObservation,
+    required this.onDeleteObservation,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ayahId = globalAyahId(surah, verse);
+
+    return ValueListenableBuilder<List<MemorizationObservation>>(
+      valueListenable: observationsListenable,
+      builder: (context, allObservations, _) {
+        final ayahObservations = allObservations
+            .where(
+              (obs) =>
+                  obs.startGlobalAyah <= ayahId && obs.endGlobalAyah >= ayahId,
+            )
+            .toList();
+
+        if (ayahObservations.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط مطولاً واسحب على الكلمات لتسجيل موضع.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.mutedInk,
+                  fontSize: 14,
+                  height: 1.6,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          itemCount: ayahObservations.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final obs = ayahObservations[index];
+            return _AyahObservationCard(
+              observation: obs,
+              onTap: () => showObservationActionSheet(
+                context: context,
+                observation: obs,
+                onUpdate: (type, note) => onUpdateObservation(obs, type, note),
+                onDelete: () => onDeleteObservation(obs),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _AyahObservationCard extends StatelessWidget {
+  final MemorizationObservation observation;
+  final VoidCallback onTap;
+
+  const _AyahObservationCard({
+    required this.observation,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final snippet = extractObservationQcfSnippet(observation);
+    final note = observation.note?.trim();
+
+    return Material(
+      color: AppColors.cardBg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: observation.type.markerColor,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      observation.type.labelAr,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: observation.type.swatchColor,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  const Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: AppColors.mutedInk,
+                  ),
+                ],
+              ),
+              if (snippet.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  snippet,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: qcfPageFont(observation.pageNumber),
+                    package: 'qcf_quran',
+                    fontSize: 20,
+                    color: AppColors.ink,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+              if (note != null && note.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  note,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.mutedInk,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComingSoonTab extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const _ComingSoonTab({
+    required this.icon,
+    required this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 36, color: AppColors.mutedInk),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'قريباً',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.mutedInk,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

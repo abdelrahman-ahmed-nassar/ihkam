@@ -4,13 +4,14 @@ import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../memorization/models/memorization_observation.dart';
-import '../../memorization/widgets/observation_action_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
+import 'ayah_detail_sheet.dart';
 
 /// Renders a single Mushaf page with per-word QCF spans, supporting
-/// long-press-and-drag word range selection and tapping existing highlights.
+/// long-press-and-drag word range selection and tapping an ayah to open its
+/// detail sheet.
 class MushafPage extends StatefulWidget {
   final int pageNumber;
   final QcfThemeData theme;
@@ -52,12 +53,21 @@ class _MushafPageState extends State<MushafPage> {
   final MushafWordHitTester _hitTester = MushafWordHitTester();
   late QcfPageData _pageData;
   List<WordSpanEntry> _wordEntries = const [];
+  List<WordSpanEntry> _verseEndEntries = const [];
   WordSelectionRange? _selection;
+  late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
 
   @override
   void initState() {
     super.initState();
     _pageData = _buildPageData(widget.pageNumber);
+    _observationsNotifier = ValueNotifier(widget.observations);
+  }
+
+  @override
+  void dispose() {
+    _observationsNotifier.dispose();
+    super.dispose();
   }
 
   @override
@@ -77,6 +87,14 @@ class _MushafPageState extends State<MushafPage> {
         oldWidget.h != widget.h ||
         oldWidget.theme != widget.theme) {
       _hitTester.invalidate();
+    }
+    if (oldWidget.observations != widget.observations) {
+      final updated = widget.observations;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _observationsNotifier.value = updated;
+        }
+      });
     }
   }
 
@@ -181,22 +199,22 @@ class _MushafPageState extends State<MushafPage> {
 
   Future<void> _onTapUp(TapUpDetails details) async {
     if (_selection != null) return;
-    final word = _wordAtGlobalPosition(details.globalPosition);
-    if (word == null) return;
+    final ayah = _hitTester.hitTestAyah(
+      textKey: _textKey,
+      wordEntries: _wordEntries,
+      verseEndEntries: _verseEndEntries,
+      globalPosition: details.globalPosition,
+    );
+    if (ayah == null) return;
 
-    MemorizationObservation? matched;
-    for (final obs in widget.observations) {
-      if (obs.contains(word)) {
-        matched = obs;
-      }
-    }
-    if (matched == null) return;
-
-    await showObservationActionSheet(
+    await showAyahDetailSheet(
       context: context,
-      observation: matched,
-      onUpdate: (type, note) => widget.onUpdateObservation(matched!, type, note),
-      onDelete: () => widget.onDeleteObservation(matched!),
+      pageNumber: widget.pageNumber,
+      surah: ayah.surah,
+      verse: ayah.verse,
+      observationsListenable: _observationsNotifier,
+      onUpdateObservation: widget.onUpdateObservation,
+      onDeleteObservation: widget.onDeleteObservation,
     );
   }
 
@@ -221,6 +239,7 @@ class _MushafPageState extends State<MushafPage> {
       verseEndBackgroundColor: _backgroundColorForVerseEnd,
     );
     _wordEntries = built.wordEntries;
+    _verseEndEntries = built.verseEndEntries;
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,

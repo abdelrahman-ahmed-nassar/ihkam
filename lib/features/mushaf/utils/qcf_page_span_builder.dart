@@ -89,7 +89,11 @@ class QcfPageData {
 
 /// Builds per-word QCF [InlineSpan]s and hit-test [WordSpanEntry] offsets from
 /// cached [pageData].
-({List<InlineSpan> spans, List<WordSpanEntry> wordEntries}) buildQcfPageSpans({
+({
+  List<InlineSpan> spans,
+  List<WordSpanEntry> wordEntries,
+  List<WordSpanEntry> verseEndEntries,
+}) buildQcfPageSpans({
   required BuildContext context,
   required QcfPageData pageData,
   required QcfThemeData theme,
@@ -102,6 +106,7 @@ class QcfPageData {
   final screenSize = MediaQuery.of(context).size;
   final spans = <InlineSpan>[];
   final wordEntries = <WordSpanEntry>[];
+  final verseEndEntries = <WordSpanEntry>[];
   var offset = 0;
 
   if (pageData.pageNumber == 1 || pageData.pageNumber == 2) {
@@ -196,6 +201,7 @@ class QcfPageData {
     final verseEndBg =
         verseEndBackgroundColor(verse.surah, verse.verse, wordIdx);
     final effectiveVerseEndBg = theme.verseNumberBackgroundColor ?? verseEndBg;
+    final verseEndStart = offset;
     spans.add(
       TextSpan(
         text: verse.verseNumberQcf,
@@ -212,7 +218,22 @@ class QcfPageData {
       ),
     );
     offset += verse.verseNumberQcf.length;
+    verseEndEntries.add(
+      WordSpanEntry(
+        startOffset: verseEndStart,
+        endOffset: offset,
+        position: WordPosition(
+          surah: verse.surah,
+          verse: verse.verse,
+          wordIndex: wordIdx > 0 ? wordIdx - 1 : 0,
+        ),
+      ),
+    );
   }
 
-  return (spans: spans, wordEntries: wordEntries);
+  return (
+    spans: spans,
+    wordEntries: wordEntries,
+    verseEndEntries: verseEndEntries,
+  );
 }

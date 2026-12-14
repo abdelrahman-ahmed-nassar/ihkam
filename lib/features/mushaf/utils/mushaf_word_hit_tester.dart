@@ -38,14 +38,18 @@ class MushafWordHitTester {
   static const double _boundsPadding = 12.0;
 
   List<WordHitBox>? _boxes;
+  List<WordHitBox>? _verseEndBoxes;
   Size? _cachedParagraphSize;
   int? _cachedEntryCount;
+  int? _cachedVerseEndEntryCount;
 
   /// Clears cached bounding boxes (call when page, scale, or theme changes).
   void invalidate() {
     _boxes = null;
+    _verseEndBoxes = null;
     _cachedParagraphSize = null;
     _cachedEntryCount = null;
+    _cachedVerseEndEntryCount = null;
   }
 
   /// Returns the [WordPosition] under [globalPosition], or `null` if the
@@ -83,6 +87,36 @@ class MushafWordHitTester {
     return nearest;
   }
 
+  /// Returns the `(surah, verse)` directly under [globalPosition] (matching
+  /// only actual ayah words or verse-end markers), or `null` if the tap landed
+  /// on margins, headers, basmala, or empty space.
+  ({int surah, int verse})? hitTestAyah({
+    required GlobalKey textKey,
+    required List<WordSpanEntry> wordEntries,
+    required List<WordSpanEntry> verseEndEntries,
+    required Offset globalPosition,
+  }) {
+    final paragraph = _findRenderParagraph(textKey.currentContext);
+    if (paragraph == null || wordEntries.isEmpty) return null;
+
+    final localPos = paragraph.globalToLocal(globalPosition);
+    if (!paragraph.paintBounds.contains(localPos)) {
+      return null;
+    }
+
+    for (final box in _ensureBoxes(paragraph, wordEntries)) {
+      if (box.rect.contains(localPos)) {
+        return (surah: box.position.surah, verse: box.position.verse);
+      }
+    }
+    for (final box in _ensureVerseEndBoxes(paragraph, verseEndEntries)) {
+      if (box.rect.contains(localPos)) {
+        return (surah: box.position.surah, verse: box.position.verse);
+      }
+    }
+    return null;
+  }
+
   List<WordHitBox> _ensureBoxes(
     RenderParagraph paragraph,
     List<WordSpanEntry> entries,
@@ -94,6 +128,35 @@ class MushafWordHitTester {
       return cached;
     }
 
+    final built = _computeBoxes(paragraph, entries);
+    _boxes = built;
+    _cachedParagraphSize = paragraph.size;
+    _cachedEntryCount = entries.length;
+    return built;
+  }
+
+  List<WordHitBox> _ensureVerseEndBoxes(
+    RenderParagraph paragraph,
+    List<WordSpanEntry> entries,
+  ) {
+    final cached = _verseEndBoxes;
+    if (cached != null &&
+        _cachedParagraphSize == paragraph.size &&
+        _cachedVerseEndEntryCount == entries.length) {
+      return cached;
+    }
+
+    final built = _computeBoxes(paragraph, entries);
+    _verseEndBoxes = built;
+    _cachedParagraphSize = paragraph.size;
+    _cachedVerseEndEntryCount = entries.length;
+    return built;
+  }
+
+  static List<WordHitBox> _computeBoxes(
+    RenderParagraph paragraph,
+    List<WordSpanEntry> entries,
+  ) {
     final built = <WordHitBox>[];
     for (final entry in entries) {
       final boxes = paragraph.getBoxesForSelection(
@@ -110,10 +173,6 @@ class MushafWordHitTester {
       }
       built.add(WordHitBox(position: entry.position, rect: rect));
     }
-
-    _boxes = built;
-    _cachedParagraphSize = paragraph.size;
-    _cachedEntryCount = entries.length;
     return built;
   }
 
