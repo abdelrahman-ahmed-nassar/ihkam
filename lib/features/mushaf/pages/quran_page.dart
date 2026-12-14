@@ -8,12 +8,14 @@ import '../../memorization/pages/analytics_page.dart';
 import '../../memorization/pages/flashcards_page.dart';
 import '../../memorization/pages/observations_page.dart';
 import '../controllers/mushaf_observation_controller.dart';
+import '../data/bookmark_repository.dart';
 import '../widgets/ayah_detail_sheet.dart';
 import '../widgets/index_sheet/quran_index_sheet.dart';
 import '../widgets/mushaf_page.dart';
 import '../widgets/mushaf_settings_drawer.dart';
 import '../widgets/mushaf_top_hud.dart';
 import 'about_page.dart';
+import 'bookmarks_page.dart';
 import 'mutashabihat_list_page.dart';
 import 'tadabbur_list_page.dart';
 
@@ -26,11 +28,13 @@ class QuranPage extends StatefulWidget {
 
   final int initialPageNumber;
   final ObservationRepository? observationRepository;
+  final BookmarkRepository? bookmarkRepository;
 
   const QuranPage({
     super.key,
     this.initialPageNumber = 1,
     this.observationRepository,
+    this.bookmarkRepository,
   });
 
   static int clampPage(int? page) => (page ?? 1).clamp(1, totalPagesCount);
@@ -44,6 +48,8 @@ class _QuranPageState extends State<QuranPage> {
   late int _currentPage;
   late final PageController _pageController;
   late final MushafObservationController _controller;
+  late final BookmarkRepository _bookmarkRepository;
+  Set<int> _bookmarkedPages = const {};
 
   @override
   void initState() {
@@ -53,8 +59,32 @@ class _QuranPageState extends State<QuranPage> {
     _controller = MushafObservationController(
       repository: widget.observationRepository,
     );
+    _bookmarkRepository =
+        widget.bookmarkRepository ?? BookmarkRepository.instance;
     _controller.loadPreferences();
     _controller.preloadAround(_currentPage);
+    _loadBookmarks();
+  }
+
+  Future<void> _loadBookmarks() async {
+    final pages = await _bookmarkRepository.getAllPageNumbers();
+    if (!mounted) return;
+    setState(() => _bookmarkedPages = pages);
+  }
+
+  Future<void> _toggleCurrentPageBookmark() async {
+    final page = _currentPage;
+    final added = await _bookmarkRepository.toggle(page);
+    if (!mounted) return;
+    setState(() {
+      final updated = Set<int>.from(_bookmarkedPages);
+      if (added) {
+        updated.add(page);
+      } else {
+        updated.remove(page);
+      }
+      _bookmarkedPages = updated;
+    });
   }
 
   @override
@@ -84,6 +114,13 @@ class _QuranPageState extends State<QuranPage> {
 
   Future<void> _openObservations() =>
       _pushAndJumpIfSelected(const ObservationsPage(), reloadCache: true);
+
+  Future<void> _openBookmarks() async {
+    await _pushAndJumpIfSelected(
+      BookmarksPage(repository: _bookmarkRepository),
+    );
+    await _loadBookmarks();
+  }
 
   Future<void> _openMutashabihat() async {
     final result = await Navigator.of(context)
@@ -210,6 +247,7 @@ class _QuranPageState extends State<QuranPage> {
             visibleMarkerTypes: _controller.visibleMarkerTypes,
             onToggleMarkerType: _controller.toggleMarkerType,
             onOpenReviewList: _openObservations,
+            onOpenBookmarks: _openBookmarks,
             onOpenMutashabihat: _openMutashabihat,
             onOpenTadabbur: _openTadabbur,
             onOpenAnalytics: _openAnalytics,
@@ -224,7 +262,9 @@ class _QuranPageState extends State<QuranPage> {
                       '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}',
                   pageLabel: convertToArabicNumber('$_currentPage'),
                   juzLabel: 'الجزء ${convertToArabicNumber('${meta.juz}')}',
+                  isBookmarked: _bookmarkedPages.contains(_currentPage),
                   onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
+                  onToggleBookmark: _toggleCurrentPageBookmark,
                   onOpenIndex: _openIndex,
                 ),
                 Expanded(

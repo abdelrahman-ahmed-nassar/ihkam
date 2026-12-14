@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 
-/// Top HUD bar showing Surah, Page, Highlights shortcut, and Juz.
+/// Top HUD bar showing Surah, Page, Juz, settings menu, and page bookmark toggle.
 class MushafTopHud extends StatelessWidget {
   final String surahLabel;
   final String pageLabel;
   final String juzLabel;
+  final bool isBookmarked;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onToggleBookmark;
   final void Function(int tabIndex) onOpenIndex;
 
   const MushafTopHud({
@@ -15,7 +17,9 @@ class MushafTopHud extends StatelessWidget {
     required this.surahLabel,
     required this.pageLabel,
     required this.juzLabel,
+    this.isBookmarked = false,
     required this.onOpenSettings,
+    this.onToggleBookmark,
     required this.onOpenIndex,
   });
 
@@ -59,6 +63,19 @@ class MushafTopHud extends StatelessWidget {
                   onTap: () => onOpenIndex(1),
                 ),
               ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: Icon(
+                isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                size: 20,
+                color: isBookmarked ? AppColors.accentGreen : AppColors.ink,
+              ),
+              tooltip: isBookmarked ? 'إزالة العلامة' : 'إضافة علامة',
+              onPressed: onToggleBookmark,
             ),
           ],
         ),

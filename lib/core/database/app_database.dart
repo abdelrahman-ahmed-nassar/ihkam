@@ -6,9 +6,10 @@ import '../quran/quran_metadata.dart';
 /// Central SQLite connection manager and schema lifecycle for the app.
 class AppDatabase {
   static const dbName = 'ihkam.db';
-  static const dbVersion = 6;
+  static const dbVersion = 7;
   static const tableObservations = 'observations';
   static const tableTadabbur = 'tadabbur_notes';
+  static const tableBookmarks = 'bookmarks';
 
   static AppDatabase instance = AppDatabase._();
 
@@ -67,6 +68,7 @@ class AppDatabase {
             'ON $tableObservations(start_surah)',
           );
           await _createTadabburTable(db);
+          await _createBookmarksTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -139,6 +141,9 @@ class AppDatabase {
           if (oldVersion < 6) {
             await _createTadabburTable(db);
           }
+          if (oldVersion < 7) {
+            await _createBookmarksTable(db);
+          }
         },
       );
       _db = opened;
@@ -156,6 +161,16 @@ class AppDatabase {
         verse INTEGER NOT NULL,
         note TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _createBookmarksTable(Database db) {
+    return db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableBookmarks (
+        page_number INTEGER PRIMARY KEY,
+        label TEXT,
+        created_at TEXT NOT NULL
       )
     ''');
   }

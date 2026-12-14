@@ -11,6 +11,7 @@ class MushafSettingsDrawer extends StatelessWidget {
   final Set<ObservationType> visibleMarkerTypes;
   final ValueChanged<ObservationType> onToggleMarkerType;
   final VoidCallback onOpenReviewList;
+  final VoidCallback onOpenBookmarks;
   final VoidCallback onOpenMutashabihat;
   final VoidCallback onOpenTadabbur;
   final VoidCallback onOpenAnalytics;
@@ -24,6 +25,7 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.visibleMarkerTypes,
     required this.onToggleMarkerType,
     required this.onOpenReviewList,
+    required this.onOpenBookmarks,
     required this.onOpenMutashabihat,
     required this.onOpenTadabbur,
     required this.onOpenAnalytics,
@@ -132,6 +134,30 @@ class MushafSettingsDrawer extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).pop();
                         onOpenReviewList();
+                      },
+                    ),
+                    ListTile(
+                      minTileHeight: 38,
+                      visualDensity: VisualDensity.compact,
+                      leading: const Icon(
+                        Icons.bookmark_outline,
+                        color: AppColors.ink,
+                      ),
+                      title: const Text(
+                        'العلامات المرجعية',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_left,
+                        color: AppColors.mutedInk,
+                      ),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onOpenBookmarks();
                       },
                     ),
                     ListTile(

@@ -10,6 +10,7 @@ import 'package:ihkam/features/memorization/data/observation_repository.dart';
 import 'package:ihkam/features/memorization/models/memorization_observation.dart';
 import 'package:ihkam/features/memorization/utils/flashcard_text_helper.dart';
 import 'package:ihkam/features/memorization/utils/observation_text_helper.dart';
+import 'package:ihkam/features/mushaf/data/bookmark_repository.dart';
 import 'package:ihkam/features/mushaf/data/mutashabihat_repository.dart';
 import 'package:ihkam/features/mushaf/data/tadabbur_repository.dart';
 import 'package:ihkam/features/mushaf/pages/mutashabihat_list_page.dart';
@@ -1175,5 +1176,83 @@ void main() {
     expect(find.text('المصادر وحقوق الاستخدام'), findsOneWidget);
     expect(find.textContaining('qcf_quran'), findsOneWidget);
     expect(find.textContaining('Mutashabihat ul Quran'), findsOneWidget);
+  });
+
+  test('BookmarkRepository supports multiple page bookmarks and labels', () async {
+    final repo = BookmarkRepository.instance;
+
+    expect(await repo.getAll(), isEmpty);
+    expect(await repo.toggle(15), isTrue);
+    expect(await repo.toggle(282), isTrue);
+    expect(await repo.isBookmarked(15), isTrue);
+    expect(await repo.isBookmarked(282), isTrue);
+
+    await repo.save(pageNumber: 282, label: 'ورد المساء');
+    final all = await repo.getAll();
+    expect(all.length, 2);
+    expect(all.first.pageNumber, 282);
+    expect(all.first.label, 'ورد المساء');
+
+    expect(await repo.toggle(15), isFalse);
+    expect(await repo.getAllPageNumbers(), {282});
+  });
+
+  testWidgets('toggles bookmark on page and jumps from sidebar BookmarksPage',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = BookmarkRepository.instance;
+    await repo.save(pageNumber: 42, label: 'سورة آل عمران');
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    // Bookmark page 1 via top HUD.
+    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.bookmark_border));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
+
+    // Open sidebar drawer and navigate to BookmarksPage.
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العلامات المرجعية'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('العلامات المرجعية'), findsOneWidget);
+    expect(find.text('سورة آل عمران'), findsOneWidget);
+    expect(find.text('سورة الفاتحة'), findsOneWidget);
+
+    // Tap the page 42 bookmark to jump there.
+    await tester.tap(find.text('سورة آل عمران'));
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<MushafPage>(find.byType(MushafPage));
+    expect(page.pageNumber, 42);
+    // Page 42 is also bookmarked, so HUD shows filled bookmark icon.
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
+  });
+
+  testWidgets('edits bookmark label in BookmarksPage without disposal error',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = BookmarkRepository.instance;
+    await repo.save(pageNumber: 10);
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العلامات المرجعية'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'ورد الفجر');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ورد الفجر'), findsOneWidget);
   });
 }
