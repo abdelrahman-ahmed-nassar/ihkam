@@ -66,38 +66,17 @@ class MushafWordHitTester {
     final boxes = _ensureBoxes(paragraph, entries);
     if (boxes.isEmpty) return null;
 
-    // 1. Exact hit inside a word's rendered bounding box.
-    for (final box in boxes) {
-      if (box.rect.contains(localPos)) {
-        return box.position;
-      }
-    }
-
-    // 2. Same-line horizontal match: prevents jumping to an adjacent line when
-    //    pressing in a narrow gap between words on the same line.
-    WordPosition? sameLineNearest;
-    var bestLineDx = double.infinity;
-    for (final box in boxes) {
-      if (localPos.dy >= box.rect.top && localPos.dy <= box.rect.bottom) {
-        final dx = _axisDistance(localPos.dx, box.rect.left, box.rect.right);
-        if (dx < bestLineDx) {
-          bestLineDx = dx;
-          sameLineNearest = box.position;
-        }
-      }
-    }
-    if (sameLineNearest != null) return sameLineNearest;
-
-    // 3. Fallback to nearest word bounding box across lines (e.g. line gaps or
-    //    verse markers).
+    // Single-pass weighted distance: score == 0 means inside the box, and 4x
+    // vertical weight keeps horizontal gaps on the same line.
     WordPosition? nearest;
-    var bestDistSq = double.infinity;
+    var bestScore = double.infinity;
     for (final box in boxes) {
       final dx = _axisDistance(localPos.dx, box.rect.left, box.rect.right);
-      final dy = _axisDistance(localPos.dy, box.rect.top, box.rect.bottom);
-      final distSq = dx * dx + dy * dy;
-      if (distSq < bestDistSq) {
-        bestDistSq = distSq;
+      final dy = _axisDistance(localPos.dy, box.rect.top, box.rect.bottom) * 4;
+      final score = dx * dx + dy * dy;
+      if (score == 0) return box.position;
+      if (score < bestScore) {
+        bestScore = score;
         nearest = box.position;
       }
     }
