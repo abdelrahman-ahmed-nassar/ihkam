@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/sheet_handle.dart';
 import '../models/memorization_observation.dart';
 import '../utils/observation_text_helper.dart';
 import 'observation_note_field.dart';
@@ -75,11 +76,9 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
         convertToArabicNumber('${widget.observation.start.verse}');
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: SafeArea(
-        top: false,
-        child: Padding(
+    return SafeArea(
+      top: false,
+      child: Padding(
           padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -170,7 +169,6 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
             ],
           ),
         ),
-      ),
     );
   }
 }

@@ -43,7 +43,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const MyApp());
+      await tester.pumpWidget(const IhkamApp());
       await tester.pump();
 
       final mushafPageFinder = find.byType(MushafPage);
@@ -62,7 +62,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 42));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 42));
     await tester.pump();
 
     final page = tester.widget<MushafPage>(find.byType(MushafPage));
@@ -81,7 +81,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
     await tester.pump();
 
     // Tap the surah item in the top HUD bar.
@@ -182,7 +182,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
     await tester.pumpAndSettle();
 
     final mushafRichText = find.descendant(
@@ -235,7 +235,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
     await tester.pumpAndSettle();
 
     expect(
@@ -292,7 +292,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
     await tester.pumpAndSettle();
 
     // Open ObservationsPage from settings drawer.
@@ -408,7 +408,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.menu));
@@ -476,7 +476,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(const MyApp(initialPageNumber: 1));
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.menu));

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../../memorization/models/memorization_observation.dart';
+import '../../../core/quran/word_position.dart';
 import 'qcf_page_span_builder.dart';
 
 /// Normalized inclusive word range `[start, end]` for an active drag selection.

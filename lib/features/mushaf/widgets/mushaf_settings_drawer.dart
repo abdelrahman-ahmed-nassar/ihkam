@@ -21,10 +21,8 @@ class MushafSettingsDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Drawer(
-        backgroundColor: AppColors.paperBg,
+    return Drawer(
+      backgroundColor: AppColors.paperBg,
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,7 +141,6 @@ class MushafSettingsDrawer extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }

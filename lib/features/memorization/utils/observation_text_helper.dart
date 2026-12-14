@@ -1,10 +1,9 @@
 import 'package:qcf_quran/qcf_quran.dart';
 
+import '../../../core/quran/qcf_text_helper.dart';
 import '../models/memorization_observation.dart';
 
-/// Returns the QCF font family name for a 1-based Mushaf [pageNumber].
-String qcfPageFont(int pageNumber) =>
-    "QCF_P${pageNumber.toString().padLeft(3, '0')}";
+export '../../../core/quran/qcf_text_helper.dart' show qcfPageFont;
 
 /// Extracts the exact QCF glyph string for [observation]'s word range so the
 /// displayed snippet matches the marked words on the Mushaf 1:1.
@@ -18,11 +17,7 @@ String extractObservationQcfSnippet(MemorizationObservation observation) {
     final lastVerse = (s == end.surah) ? end.verse : getVerseCount(s);
 
     for (var v = firstVerse; v <= lastVerse; v++) {
-      final qcfText = getVerseQCF(s, v, verseEndSymbol: false);
-      final glyphs = <String>[
-        for (final rune in qcfText.runes)
-          if (rune != 0x0A) String.fromCharCode(rune),
-      ];
+      final glyphs = extractQcfGlyphs(s, v);
       if (glyphs.isEmpty) continue;
 
       final fromIdx = (s == start.surah && v == start.verse)

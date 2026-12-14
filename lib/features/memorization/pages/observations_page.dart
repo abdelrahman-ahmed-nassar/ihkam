@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/arabic_search.dart';
+import '../../../core/widgets/pill_search_field.dart';
 import '../data/observation_repository.dart';
 import '../models/memorization_observation.dart';
 import '../utils/observation_text_helper.dart';
@@ -10,8 +11,9 @@ import '../widgets/observations_list_tab.dart';
 /// verse/note search, type filter chips, and optional Surah filter.
 class ObservationsPage extends StatefulWidget {
   final int? initialSurah;
+  final ObservationRepository? repository;
 
-  const ObservationsPage({super.key, this.initialSurah});
+  const ObservationsPage({super.key, this.initialSurah, this.repository});
 
   @override
   State<ObservationsPage> createState() => _ObservationsPageState();
@@ -19,9 +21,12 @@ class ObservationsPage extends StatefulWidget {
 
 class _ObservationsPageState extends State<ObservationsPage> {
   final TextEditingController _searchController = TextEditingController();
+  late final ObservationRepository _repository;
   String _query = '';
   List<MemorizationObservation> _observations = const [];
-  Map<int, ({String qcf, String searchText})> _snippetsById = const {};
+  Map<int, ({String qcf, String normalizedSearchText})> _snippetsById =
+      const {};
+  Map<int, int> _surahCounts = const {};
   ObservationType? _selectedType;
   int? _selectedSurah;
   bool _loading = true;
@@ -29,6 +34,7 @@ class _ObservationsPageState extends State<ObservationsPage> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? ObservationRepository.instance;
     _selectedSurah = widget.initialSurah;
     _loadObservations();
   }
@@ -40,88 +46,64 @@ class _ObservationsPageState extends State<ObservationsPage> {
   }
 
   Future<void> _loadObservations() async {
-    final items = await ObservationRepository.instance.getAllObservations();
-    final snippets = <int, ({String qcf, String searchText})>{
+    final items = await _repository.getAllObservations();
+    final snippets = <int, ({String qcf, String normalizedSearchText})>{
       for (final o in items)
         if (o.id != null)
           o.id!: (
             qcf: extractObservationQcfSnippet(o),
-            searchText: extractObservationSearchText(o),
+            normalizedSearchText:
+                normalizeArabicForSearch(extractObservationSearchText(o)),
           ),
     };
     if (!mounted) return;
     setState(() {
       _observations = items;
       _snippetsById = snippets;
+      _surahCounts = _countBySurah(items);
       _loading = false;
     });
+  }
+
+  Map<int, int> _countBySurah(List<MemorizationObservation> items) {
+    final counts = <int, int>{};
+    for (final o in items) {
+      counts[o.start.surah] = (counts[o.start.surah] ?? 0) + 1;
+    }
+    return counts;
   }
 
   Future<void> _deleteObservation(MemorizationObservation observation) async {
     final id = observation.id;
     if (id == null) return;
-    await ObservationRepository.instance.deleteObservation(id);
+    await _repository.deleteObservation(id);
     if (!mounted) return;
+    final remaining = _observations.where((o) => o.id != id).toList();
     setState(() {
-      _observations = _observations.where((o) => o.id != id).toList();
+      _observations = remaining;
+      _surahCounts = _countBySurah(remaining);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: AppColors.paperBg,
-        appBar: AppBar(
-          backgroundColor: AppColors.paperBg,
-          foregroundColor: AppColors.ink,
-          elevation: 0,
-          title: const Text(
-            'مواضع الإحكام',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        body: Column(
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('مواضع الإحكام'),
+      ),
+      body: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: TextField(
+              child: PillSearchField(
                 controller: _searchController,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.ink, fontSize: 15),
+                hintText: 'الآية أو الملاحظة',
+                query: _query,
                 onChanged: (val) => setState(() => _query = val),
-                decoration: InputDecoration(
-                  hintText: 'الآية أو الملاحظة',
-                  hintStyle:
-                      const TextStyle(color: AppColors.mutedInk, fontSize: 15),
-                  prefixIcon:
-                      const Icon(Icons.search, color: AppColors.accentGreen),
-                  suffixIcon: _query.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(
-                            Icons.close,
-                            color: AppColors.mutedInk,
-                            size: 20,
-                          ),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                        )
-                      : const SizedBox(width: 48),
-                  filled: true,
-                  fillColor: AppColors.paperBg,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(color: AppColors.borderSubtle),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(color: AppColors.accentGreen),
-                  ),
-                ),
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
               ),
             ),
             Expanded(
@@ -130,6 +112,7 @@ class _ObservationsPageState extends State<ObservationsPage> {
                 loading: _loading,
                 observations: _observations,
                 snippetsById: _snippetsById,
+                surahCounts: _surahCounts,
                 selectedType: _selectedType,
                 selectedSurah: _selectedSurah,
                 onSelectType: (t) => setState(() => _selectedType = t),
@@ -140,7 +123,6 @@ class _ObservationsPageState extends State<ObservationsPage> {
             ),
           ],
         ),
-      ),
     );
   }
 }

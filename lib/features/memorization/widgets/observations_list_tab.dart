@@ -11,7 +11,8 @@ class ObservationsListTab extends StatelessWidget {
   final String query;
   final bool loading;
   final List<MemorizationObservation> observations;
-  final Map<int, ({String qcf, String searchText})> snippetsById;
+  final Map<int, ({String qcf, String normalizedSearchText})> snippetsById;
+  final Map<int, int> surahCounts;
   final ObservationType? selectedType;
   final int? selectedSurah;
   final ValueChanged<ObservationType?> onSelectType;
@@ -25,6 +26,7 @@ class ObservationsListTab extends StatelessWidget {
     required this.loading,
     required this.observations,
     required this.snippetsById,
+    required this.surahCounts,
     required this.selectedType,
     required this.selectedSurah,
     required this.onSelectType,
@@ -50,17 +52,11 @@ class ObservationsListTab extends StatelessWidget {
         return false;
       }
       if (normalizedQuery.isEmpty) return true;
-      final rawSearch =
-          snippetsById[o.id]?.searchText ?? extractObservationSearchText(o);
-      final search = normalizeArabicForSearch(rawSearch);
+      final search = snippetsById[o.id]?.normalizedSearchText ??
+          normalizeArabicForSearch(extractObservationSearchText(o));
       final note = normalizeArabicForSearch(o.note ?? '');
       return search.contains(normalizedQuery) || note.contains(normalizedQuery);
     }).toList();
-
-    final surahCounts = <int, int>{};
-    for (final o in observations) {
-      surahCounts[o.start.surah] = (surahCounts[o.start.surah] ?? 0) + 1;
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

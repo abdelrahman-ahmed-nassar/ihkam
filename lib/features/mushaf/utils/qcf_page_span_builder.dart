@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
-import '../../memorization/models/memorization_observation.dart';
+import '../../../core/quran/qcf_text_helper.dart';
+import '../../../core/quran/word_position.dart';
 
 /// Maps a UTF-16 offset range in the flattened page [TextSpan] to a [WordPosition].
 class WordSpanEntry {
@@ -50,7 +51,7 @@ class QcfPageData {
 
   factory QcfPageData.forPage(int pageNumber) {
     final ranges = getPageData(pageNumber);
-    final pageFont = "QCF_P${pageNumber.toString().padLeft(3, '0')}";
+    final pageFont = qcfPageFont(pageNumber);
     final verses = <QcfPageVerse>[];
     final firstStart =
         ranges.isNotEmpty ? int.parse(ranges[0]['start'].toString()) : -1;

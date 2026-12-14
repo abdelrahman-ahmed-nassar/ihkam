@@ -33,11 +33,9 @@ class ObservationFilterBar extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          top: false,
-          child: Column(
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 12),
@@ -99,7 +97,6 @@ class ObservationFilterBar extends StatelessWidget {
                 ),
               ),
             ],
-          ),
         ),
       ),
     );

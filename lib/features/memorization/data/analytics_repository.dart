@@ -50,21 +50,13 @@ class AnalyticsRepository {
       'GROUP BY start_surah, category',
       args,
     );
-    final surahBuckets = <int, TypeCountMap>{};
-    for (final row in surahRows) {
-      final surahId = row['start_surah'] as int;
-      final type = ObservationType.fromKey(row['category'] as String);
-      final cnt = (row['cnt'] as int?) ?? 0;
-      final bucket = surahBuckets.putIfAbsent(surahId, () => {});
-      bucket[type] = (bucket[type] ?? 0) + cnt;
-    }
+    final surahBuckets = _bucketByKey(surahRows, (r) => r['start_surah'] as int);
     final surahStats = surahBuckets.entries.map((e) {
       final meta = surahMetadata[e.key - 1];
-      final total = e.value.values.fold(0, (a, b) => a + b);
       return SurahStat(
         surahId: e.key,
         ayahCount: meta.ayahCount,
-        totalCount: total,
+        totalCount: e.value.values.fold(0, (a, b) => a + b),
         byType: e.value,
       );
     }).toList()
@@ -77,17 +69,13 @@ class AnalyticsRepository {
       'GROUP BY page_number, category',
       args,
     );
-    final pageBuckets = <int, TypeCountMap>{};
-    for (final row in pageRows) {
-      final page = row['page_number'] as int;
-      final type = ObservationType.fromKey(row['category'] as String);
-      final cnt = (row['cnt'] as int?) ?? 0;
-      final bucket = pageBuckets.putIfAbsent(page, () => {});
-      bucket[type] = (bucket[type] ?? 0) + cnt;
-    }
+    final pageBuckets = _bucketByKey(pageRows, (r) => r['page_number'] as int);
     final weakestPages = pageBuckets.entries.map((e) {
-      final total = e.value.values.fold(0, (a, b) => a + b);
-      return PageStat(pageNumber: e.key, totalCount: total, byType: e.value);
+      return PageStat(
+        pageNumber: e.key,
+        totalCount: e.value.values.fold(0, (a, b) => a + b),
+        byType: e.value,
+      );
     }).toList()
       ..sort((a, b) => b.totalCount.compareTo(a.totalCount));
 
@@ -98,22 +86,17 @@ class AnalyticsRepository {
       'GROUP BY start_global_ayah, category',
       args,
     );
-    final juzBuckets = <int, TypeCountMap>{};
-    for (final row in juzRows) {
-      final juzId = juzForGlobalAyah(row['start_global_ayah'] as int);
-      final type = ObservationType.fromKey(row['category'] as String);
-      final cnt = (row['cnt'] as int?) ?? 0;
-      final bucket = juzBuckets.putIfAbsent(juzId, () => {});
-      bucket[type] = (bucket[type] ?? 0) + cnt;
-    }
+    final juzBuckets = _bucketByKey(
+      juzRows,
+      (r) => juzForGlobalAyah(r['start_global_ayah'] as int),
+    );
     final juzStats = juzBuckets.entries.map((e) {
       final meta = juzMetadata[e.key - 1];
-      final total = e.value.values.fold(0, (a, b) => a + b);
       return JuzStat(
         juzId: e.key,
         nameAr: meta.nameAr,
         startPage: meta.startPage,
-        totalCount: total,
+        totalCount: e.value.values.fold(0, (a, b) => a + b),
         byType: e.value,
       );
     }).toList()
@@ -148,5 +131,20 @@ class AnalyticsRepository {
       orderBy: 'start_verse ASC, start_word ASC',
     );
     return rows.map(MemorizationObservation.fromMap).toList();
+  }
+
+  Map<int, TypeCountMap> _bucketByKey(
+    List<Map<String, Object?>> rows,
+    int Function(Map<String, Object?> row) keyOf,
+  ) {
+    final buckets = <int, TypeCountMap>{};
+    for (final row in rows) {
+      final key = keyOf(row);
+      final type = ObservationType.fromKey(row['category'] as String);
+      final cnt = (row['cnt'] as int?) ?? 0;
+      final bucket = buckets.putIfAbsent(key, () => {});
+      bucket[type] = (bucket[type] ?? 0) + cnt;
+    }
+    return buckets;
   }
 }

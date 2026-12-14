@@ -115,13 +115,14 @@ class _MushafPageState extends State<MushafPage> {
         (sel.end.surah > surah || sel.end.verse > verse)) {
       return AppColors.selectionTint;
     }
+    Color? color;
     for (final obs in widget.observations) {
       if (obs.contains(lastWord) &&
           (obs.end.surah > surah || obs.end.verse > verse)) {
-        return obs.type.markerColor;
+        color = obs.type.markerColor;
       }
     }
-    return null;
+    return color;
   }
 
   WordPosition? _wordAtGlobalPosition(Offset globalPos) {

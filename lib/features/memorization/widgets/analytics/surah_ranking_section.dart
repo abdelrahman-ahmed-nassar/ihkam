@@ -2,23 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../data/analytics_repository.dart';
 import '../../models/analytics_summary.dart';
 import '../../models/memorization_observation.dart';
 import '../../utils/observation_text_helper.dart';
-import 'type_stacked_bar.dart';
+import 'analytics_stat_card.dart';
 
 enum SurahSortMode { byCount, byDensity }
 
 class SurahRankingSection extends StatefulWidget {
   final List<SurahStat> surahs;
-  final ObservationType? filterType;
+  final Future<List<MemorizationObservation>> Function(int surahId)
+      onLoadSurahObservations;
   final ValueChanged<int> onJumpToPage;
 
   const SurahRankingSection({
     super.key,
     required this.surahs,
-    required this.filterType,
+    required this.onLoadSurahObservations,
     required this.onJumpToPage,
   });
 
@@ -40,10 +40,7 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
   }
 
   Future<void> _openSurahObservations(int surahId) async {
-    final items = await AnalyticsRepository.instance.getObservationsForSurah(
-      surahId,
-      filterType: widget.filterType,
-    );
+    final items = await widget.onLoadSurahObservations(surahId);
     final snippets = [
       for (final obs in items) extractObservationQcfSnippet(obs),
     ];
@@ -56,13 +53,11 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.6,
-          maxChildSize: 0.9,
-          builder: (_, controller) => Column(
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        maxChildSize: 0.9,
+        builder: (_, controller) => Column(
             children: [
               const SizedBox(height: 12),
               Text(
@@ -156,7 +151,6 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
             ],
           ),
         ),
-      ),
     );
 
     if (selectedPage != null) {
@@ -213,48 +207,12 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
           final metricLabel = _sortMode == SurahSortMode.byDensity
               ? '${(s.density * 100).toStringAsFixed(0)}٪'
               : convertToArabicNumber('${s.totalCount}');
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: AppColors.cardBg,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => _openSurahObservations(s.surahId),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            '${convertToArabicNumber('${i + 1}')}. ${getSurahNameArabic(s.surahId)}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            metricLabel,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.accentGreen,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      TypeStackedBar(byType: s.byType, height: 6),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          return AnalyticsStatCard(
+            title:
+                '${convertToArabicNumber('${i + 1}')}. ${getSurahNameArabic(s.surahId)}',
+            metricLabel: metricLabel,
+            byType: s.byType,
+            onTap: () => _openSurahObservations(s.surahId),
           );
         }),
       ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/sheet_handle.dart';
 import '../models/memorization_observation.dart';
 import '../utils/observation_text_helper.dart';
 import 'observation_note_field.dart';
@@ -67,11 +68,9 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: SafeArea(
-        top: false,
-        child: Padding(
+    return SafeArea(
+      top: false,
+      child: Padding(
           padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -124,7 +123,6 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
             ],
           ),
         ),
-      ),
     );
   }
 }

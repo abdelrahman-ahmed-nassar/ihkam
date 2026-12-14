@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/pill_search_field.dart';
+import '../../../../core/widgets/sheet_handle.dart';
 import 'juz_index_tab.dart';
 import 'page_index_tab.dart';
 import 'surah_index_tab.dart';
@@ -55,10 +57,8 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Container(
-        decoration: const BoxDecoration(
+    return Container(
+      decoration: const BoxDecoration(
           color: AppColors.paperBg,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -67,14 +67,7 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
           child: Column(
             children: [
               const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.borderSubtle,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const SheetHandle(),
               const SizedBox(height: 12),
               const Text(
                 'الفهرس',
@@ -113,44 +106,15 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                child: TextField(
+                child: PillSearchField(
                   controller: _searchController,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.ink, fontSize: 15),
+                  hintText: _tabHints[_tabController.index],
+                  query: _query,
                   onChanged: (val) => setState(() => _query = val),
-                  decoration: InputDecoration(
-                    hintText: _tabHints[_tabController.index],
-                    hintStyle:
-                        const TextStyle(color: AppColors.mutedInk, fontSize: 15),
-                    prefixIcon:
-                        const Icon(Icons.search, color: AppColors.accentGreen),
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(
-                              Icons.close,
-                              color: AppColors.mutedInk,
-                              size: 20,
-                            ),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _query = '');
-                            },
-                          )
-                        : const SizedBox(width: 48),
-                    filled: true,
-                    fillColor: AppColors.paperBg,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide:
-                          const BorderSide(color: AppColors.borderSubtle),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide:
-                          const BorderSide(color: AppColors.accentGreen),
-                    ),
-                  ),
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
                 ),
               ),
               Expanded(
@@ -178,7 +142,6 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
             ],
           ),
         ),
-      ),
     );
   }
 }

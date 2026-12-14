@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/theme/app_theme.dart';
 import 'features/mushaf/pages/quran_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final initialPage = QuranPage.clampPage(prefs.getInt(QuranPage.lastPageKey));
-  runApp(MyApp(initialPageNumber: initialPage));
+  runApp(IhkamApp(initialPageNumber: initialPage));
 }
 
-class MyApp extends StatelessWidget {
+class IhkamApp extends StatelessWidget {
   final int initialPageNumber;
 
-  const MyApp({super.key, this.initialPageNumber = 1});
+  const IhkamApp({super.key, this.initialPageNumber = 1});
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +31,7 @@ class MyApp extends StatelessWidget {
           child: MaterialApp(
             title: 'إحكام',
             locale: const Locale('ar'),
+            theme: AppTheme.light,
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
               return Directionality(

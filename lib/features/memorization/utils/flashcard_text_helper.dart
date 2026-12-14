@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
+import '../../../core/quran/qcf_text_helper.dart';
 import '../../../core/quran/quran_metadata.dart';
 import '../models/memorization_observation.dart';
-import 'observation_text_helper.dart';
 
 /// Builds the QCF prompt [InlineSpan]s shown on the front of a flashcard.
 /// - Mid-ayah (`wordIndex > 2`): shows the preceding words of the same ayah.
@@ -18,11 +18,7 @@ List<InlineSpan> buildFlashcardPromptSpans(MemorizationObservation observation) 
   if (start.wordIndex <= 2 && observation.startGlobalAyah > 1) {
     final prev = ayahFromGlobalId(observation.startGlobalAyah - 1);
     final prevPage = getPageNumber(prev.surah, prev.verse);
-    final prevQcf = getVerseQCF(prev.surah, prev.verse, verseEndSymbol: false);
-    final prevGlyphs = <String>[
-      for (final r in prevQcf.runes)
-        if (r != 0x0A) String.fromCharCode(r),
-    ];
+    final prevGlyphs = extractQcfGlyphs(prev.surah, prev.verse);
 
     const maxTailGlyphs = 12;
     final trimmed = prevGlyphs.length > maxTailGlyphs;
@@ -52,11 +48,7 @@ List<InlineSpan> buildFlashcardPromptSpans(MemorizationObservation observation) 
   }
 
   if (start.wordIndex > 0) {
-    final qcfText = getVerseQCF(start.surah, start.verse, verseEndSymbol: false);
-    final glyphs = <String>[
-      for (final r in qcfText.runes)
-        if (r != 0x0A) String.fromCharCode(r),
-    ];
+    final glyphs = extractQcfGlyphs(start.surah, start.verse);
     final prefixCount = start.wordIndex.clamp(0, glyphs.length);
     final prefix = glyphs.take(prefixCount).join();
     if (prefix.isNotEmpty) {

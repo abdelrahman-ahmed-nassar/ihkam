@@ -9,13 +9,16 @@ import '../widgets/observation_filter_bar.dart';
 
 /// Simple flashcard browser filtered by Surah and [ObservationType].
 class FlashcardsPage extends StatefulWidget {
-  const FlashcardsPage({super.key});
+  final ObservationRepository? repository;
+
+  const FlashcardsPage({super.key, this.repository});
 
   @override
   State<FlashcardsPage> createState() => _FlashcardsPageState();
 }
 
 class _FlashcardsPageState extends State<FlashcardsPage> {
+  late final ObservationRepository _repository;
   List<MemorizationObservation> _allObservations = const [];
   List<MemorizationObservation> _deck = const [];
   Map<int, int> _surahCounts = const {};
@@ -28,11 +31,12 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? ObservationRepository.instance;
     _load();
   }
 
   Future<void> _load() async {
-    final items = await ObservationRepository.instance.getAllObservations();
+    final items = await _repository.getAllObservations();
     if (!mounted) return;
     final counts = <int, int>{};
     for (final o in items) {
@@ -69,19 +73,10 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: AppColors.paperBg,
-        appBar: AppBar(
-          backgroundColor: AppColors.paperBg,
-          foregroundColor: AppColors.ink,
-          elevation: 0,
-          title: const Text(
-            'بطاقات المراجعة',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          actions: [
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('بطاقات المراجعة'),
+        actions: [
             if (_deck.length > 1)
               IconButton(
                 icon: const Icon(Icons.shuffle),
@@ -133,7 +128,6 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
                   ),
                 ],
               ),
-      ),
     );
   }
 
