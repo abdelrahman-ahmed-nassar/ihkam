@@ -538,6 +538,26 @@ void main() {
     expect(ayahFromGlobalId(293), (surah: 2, verse: 286));
   });
 
+  test('pageMeta resolves end-of-page rubId, rubJuzId, and rubInJuz', () {
+    expect(pageMeta(1).rubId, 1);
+    expect(pageMeta(1).rubJuzId, 1);
+    expect(pageMeta(1).rubInJuz, 1);
+
+    // Page 62 transitions mid-page into Juz 4, Rub 1.
+    expect(pageMeta(62).rubId, 25);
+    expect(pageMeta(62).rubJuzId, 4);
+    expect(pageMeta(62).rubInJuz, 1);
+
+    // Page 77 is Juz 4, Rub 7 of 8.
+    expect(pageMeta(77).rubId, 31);
+    expect(pageMeta(77).rubJuzId, 4);
+    expect(pageMeta(77).rubInJuz, 7);
+
+    expect(pageMeta(604).rubId, 240);
+    expect(pageMeta(604).rubJuzId, 30);
+    expect(pageMeta(604).rubInJuz, 8);
+  });
+
   test('buildFlashcardPromptSpans includes previous ayah at start of ayah (Al-Baqarah 283)', () {
     final obs = MemorizationObservation.normalized(
       pageNumber: 49,

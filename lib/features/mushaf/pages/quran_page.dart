@@ -102,9 +102,9 @@ class _QuranPageState extends State<QuranPage> {
     super.dispose();
   }
 
-  ({int surah, int juz}) _currentMeta() {
+  ({int surah, int juz, int rubInJuz}) _currentMeta() {
     final meta = pageMeta(_currentPage);
-    return (surah: meta.startSurah, juz: meta.juzId);
+    return (surah: meta.startSurah, juz: meta.rubJuzId, rubInJuz: meta.rubInJuz);
   }
 
   Future<void> _pushAndJumpIfSelected(
@@ -277,7 +277,8 @@ class _QuranPageState extends State<QuranPage> {
                   surahLabel:
                       '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}',
                   pageLabel: convertToArabicNumber('$_currentPage'),
-                  juzLabel: 'الجزء ${convertToArabicNumber('${meta.juz}')}',
+                  juzLabel:
+                      'الجزء ${convertToArabicNumber('${meta.juz}')} (${convertToArabicNumber('8')}/${convertToArabicNumber('${meta.rubInJuz}')})',
                   isBookmarked: _bookmarkedPages.contains(_currentPage),
                   onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
                   onToggleBookmark: _toggleCurrentPageBookmark,
