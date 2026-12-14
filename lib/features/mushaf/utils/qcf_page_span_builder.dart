@@ -99,9 +99,9 @@ class QcfPageData {
   required QcfThemeData theme,
   required double sp,
   required double h,
-  required Color? Function(WordPosition pos) wordBackgroundColor,
-  required Color? Function(int surah, int verse, int wordCount)
-      verseEndBackgroundColor,
+  required TextStyle? Function(WordPosition pos) wordHighlightStyle,
+  required TextStyle? Function(int surah, int verse, int wordCount)
+      verseEndHighlightStyle,
 }) {
   final screenSize = MediaQuery.of(context).size;
   final spans = <InlineSpan>[];
@@ -158,7 +158,7 @@ class QcfPageData {
         verse: verse.verse,
         wordIndex: wordIdx,
       );
-      final bgColor = wordBackgroundColor(pos);
+      final wordStyle = wordHighlightStyle(pos);
 
       wordEntries.add(
         WordSpanEntry(
@@ -170,7 +170,7 @@ class QcfPageData {
       spans.add(
         TextSpan(
           text: ch,
-          style: bgColor != null ? TextStyle(backgroundColor: bgColor) : null,
+          style: wordStyle,
         ),
       );
       offset += ch.length;
@@ -182,25 +182,24 @@ class QcfPageData {
           verse: verse.verse,
           wordIndex: 1,
         );
-        final hairSpaceBg =
-            bgColor != null && wordBackgroundColor(nextPos) == bgColor
-                ? bgColor
+        final hairSpaceStyle =
+            wordStyle != null && wordHighlightStyle(nextPos) == wordStyle
+                ? wordStyle
                 : null;
         spans.add(
           TextSpan(
             text: '\u200A',
-            style: hairSpaceBg != null
-                ? TextStyle(backgroundColor: hairSpaceBg)
-                : null,
+            style: hairSpaceStyle,
           ),
         );
         offset += 1;
       }
     }
 
-    final verseEndBg =
-        verseEndBackgroundColor(verse.surah, verse.verse, wordIdx);
-    final effectiveVerseEndBg = theme.verseNumberBackgroundColor ?? verseEndBg;
+    final verseEndStyle =
+        verseEndHighlightStyle(verse.surah, verse.verse, wordIdx);
+    final effectiveVerseEndBg =
+        theme.verseNumberBackgroundColor ?? verseEndStyle?.backgroundColor;
     final verseEndStart = offset;
     spans.add(
       TextSpan(
@@ -214,6 +213,10 @@ class QcfPageData {
           height:
               effectiveVerseEndBg != null ? null : theme.verseNumberHeight * h,
           backgroundColor: effectiveVerseEndBg,
+          decoration: verseEndStyle?.decoration,
+          decorationStyle: verseEndStyle?.decorationStyle,
+          decorationColor: verseEndStyle?.decorationColor,
+          decorationThickness: verseEndStyle?.decorationThickness,
         ),
       ),
     );

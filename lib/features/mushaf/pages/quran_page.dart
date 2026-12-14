@@ -20,6 +20,9 @@ import 'tadabbur_list_page.dart';
 class QuranPage extends StatefulWidget {
   static const lastPageKey = MushafObservationController.lastPageKey;
   static const showMarkersKey = MushafObservationController.showMarkersKey;
+  static const displayModeKey = MushafObservationController.displayModeKey;
+  static const visibleMarkerTypesKey =
+      MushafObservationController.visibleMarkerTypesKey;
 
   final int initialPageNumber;
   final ObservationRepository? observationRepository;
@@ -202,8 +205,10 @@ class _QuranPageState extends State<QuranPage> {
           backgroundColor: Colors.white,
           drawerEdgeDragWidth: 0,
           drawer: MushafSettingsDrawer(
-            showMarkers: _controller.showMarkers,
-            onChangedShowMarkers: _controller.setShowMarkers,
+            displayMode: _controller.displayMode,
+            onChangedDisplayMode: _controller.setDisplayMode,
+            visibleMarkerTypes: _controller.visibleMarkerTypes,
+            onToggleMarkerType: _controller.toggleMarkerType,
             onOpenReviewList: _openObservations,
             onOpenMutashabihat: _openMutashabihat,
             onOpenTadabbur: _openTadabbur,
@@ -258,6 +263,7 @@ class _QuranPageState extends State<QuranPage> {
                               theme: QcfThemeData(verseHeight: verseHeight),
                               observations:
                                   _controller.observationsForPage(page),
+                              displayMode: _controller.displayMode,
                               onCreateObservation: (a, b, type, note) =>
                                   _controller.createObservation(
                                 page,

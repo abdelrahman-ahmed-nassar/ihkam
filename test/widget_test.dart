@@ -253,7 +253,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('الإعدادات'), findsOneWidget);
-    await tester.tap(find.text('إظهار علامات الإحكام'));
+    await tester.tap(find.text('إيقاف'));
     await tester.pumpAndSettle();
 
     expect(
@@ -263,15 +263,107 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(QuranPage.showMarkersKey), isFalse);
+    expect(prefs.getString(QuranPage.displayModeKey), 'off');
 
-    await tester.tap(find.text('إظهار علامات الإحكام'));
+    await tester.tap(find.text('تسطير'));
     await tester.pumpAndSettle();
+
+    final mushafAfterUnderline =
+        tester.widget<MushafPage>(find.byType(MushafPage));
+    expect(mushafAfterUnderline.observations, hasLength(1));
+    expect(
+      prefs.getString(QuranPage.displayModeKey),
+      'underline',
+    );
+    expect(prefs.getBool(QuranPage.showMarkersKey), isTrue);
+
+    final underlinePaint = tester.widget<CustomPaint>(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is MushafDottedUnderlinePainter,
+      ),
+    );
+    final painter = underlinePaint.painter! as MushafDottedUnderlinePainter;
+    final segments = painter.segmentsListenable.value;
+    expect(segments, isNotEmpty);
+    expect(segments.first.color, ObservationType.mistake.swatchColor);
+
+    await tester.tap(find.text('تظليل'));
+    await tester.pumpAndSettle();
+
+    expect(painter.segmentsListenable.value, isEmpty);
 
     expect(
       tester.widget<MushafPage>(find.byType(MushafPage)).observations,
       hasLength(1),
     );
     expect(prefs.getBool(QuranPage.showMarkersKey), isTrue);
+    expect(prefs.getString(QuranPage.displayModeKey), 'markers');
+  });
+
+  testWidgets('filters Mushaf markers by observation type in settings drawer', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await ObservationRepository.instance.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 1,
+        a: const WordPosition(surah: 1, verse: 1, wordIndex: 0),
+        b: const WordPosition(surah: 1, verse: 1, wordIndex: 1),
+        type: ObservationType.mistake,
+      ),
+    );
+    await ObservationRepository.instance.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 1,
+        a: const WordPosition(surah: 1, verse: 2, wordIndex: 0),
+        b: const WordPosition(surah: 1, verse: 2, wordIndex: 1),
+        type: ObservationType.hesitation,
+      ),
+    );
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<MushafPage>(find.byType(MushafPage)).observations,
+      hasLength(2),
+    );
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+
+    // Unselect hesitation type.
+    await tester.tap(find.text('تردد'));
+    await tester.pumpAndSettle();
+
+    var obs = tester.widget<MushafPage>(find.byType(MushafPage)).observations;
+    expect(obs, hasLength(1));
+    expect(obs.single.type, ObservationType.mistake);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getStringList(QuranPage.visibleMarkerTypesKey),
+      isNot(contains(ObservationType.hesitation.key)),
+    );
+
+    // Re-select hesitation type.
+    await tester.tap(find.text('تردد'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<MushafPage>(find.byType(MushafPage)).observations,
+      hasLength(2),
+    );
+
+    // Turning off display mode hides the type filter chips.
+    await tester.tap(find.text('إيقاف'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تردد'), findsNothing);
+    expect(
+      tester.widget<MushafPage>(find.byType(MushafPage)).observations,
+      isEmpty,
+    );
   });
 
   testWidgets(

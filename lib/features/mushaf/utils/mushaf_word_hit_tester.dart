@@ -52,6 +52,17 @@ class MushafWordHitTester {
     _cachedVerseEndEntryCount = null;
   }
 
+  /// Returns cached rendered [WordHitBox] bounds for [entries] in
+  /// paragraph-local coordinates.
+  List<WordHitBox> getWordBoxes({
+    required GlobalKey textKey,
+    required List<WordSpanEntry> entries,
+  }) {
+    final paragraph = _findRenderParagraph(textKey.currentContext);
+    if (paragraph == null || entries.isEmpty) return const [];
+    return _ensureBoxes(paragraph, entries);
+  }
+
   /// Returns the [WordPosition] under [globalPosition], or `null` if the
   /// pointer is outside the paragraph bounds or no word entries exist.
   WordPosition? hitTest({

@@ -4,29 +4,50 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
+import '../../memorization/models/observation_display_mode.dart';
+import '../../memorization/models/observation_type.dart';
 
 /// Manages Mushaf page observation caching, preloading, CRUD operations,
 /// and marker visibility / last-page preferences.
 class MushafObservationController extends ChangeNotifier {
   static const lastPageKey = 'last_read_page';
   static const showMarkersKey = 'show_markers';
+  static const displayModeKey = 'observation_display_mode';
+  static const visibleMarkerTypesKey = 'visible_marker_types';
 
   final ObservationRepository _repository;
   final Map<int, List<MemorizationObservation>> _observationsByPage = {};
   final Set<int> _loadingPages = {};
 
   SharedPreferences? _prefs;
-  bool _showMarkers = true;
+  ObservationDisplayMode _displayMode = ObservationDisplayMode.markers;
+  Set<ObservationType> _visibleMarkerTypes =
+      Set<ObservationType>.from(ObservationType.values);
   bool _disposed = false;
 
   MushafObservationController({ObservationRepository? repository})
       : _repository = repository ?? ObservationRepository.instance;
 
-  bool get showMarkers => _showMarkers;
+  ObservationDisplayMode get displayMode => _displayMode;
+
+  bool get showMarkers => _displayMode != ObservationDisplayMode.off;
+
+  Set<ObservationType> get visibleMarkerTypes =>
+      Set.unmodifiable(_visibleMarkerTypes);
 
   List<MemorizationObservation> observationsForPage(int page) {
-    if (!_showMarkers) return const [];
-    return _observationsByPage[page] ?? const [];
+    if (_displayMode == ObservationDisplayMode.off ||
+        _visibleMarkerTypes.isEmpty) {
+      return const [];
+    }
+    final all = _observationsByPage[page];
+    if (all == null || all.isEmpty) return const [];
+    if (_visibleMarkerTypes.length == ObservationType.values.length) {
+      return all;
+    }
+    return all
+        .where((o) => _visibleMarkerTypes.contains(o.type))
+        .toList(growable: false);
   }
 
   Future<SharedPreferences> _getPrefs() async =>
@@ -34,19 +55,68 @@ class MushafObservationController extends ChangeNotifier {
 
   Future<void> loadPreferences() async {
     final prefs = await _getPrefs();
-    final saved = prefs.getBool(showMarkersKey);
-    if (saved != null && saved != _showMarkers && !_disposed) {
-      _showMarkers = saved;
-      notifyListeners();
+    if (_disposed) return;
+    var changed = false;
+
+    final savedMode = prefs.getString(displayModeKey);
+    if (savedMode != null) {
+      final parsedMode = ObservationDisplayMode.fromKey(savedMode);
+      if (parsedMode != _displayMode) {
+        _displayMode = parsedMode;
+        changed = true;
+      }
+    } else {
+      final savedShow = prefs.getBool(showMarkersKey);
+      if (savedShow != null) {
+        final mapped = savedShow
+            ? ObservationDisplayMode.markers
+            : ObservationDisplayMode.off;
+        if (mapped != _displayMode) {
+          _displayMode = mapped;
+          changed = true;
+        }
+      }
     }
+
+    final savedTypes = prefs.getStringList(visibleMarkerTypesKey);
+    if (savedTypes != null) {
+      final parsed = ObservationType.values
+          .where((t) => savedTypes.contains(t.key))
+          .toSet();
+      if (!setEquals(parsed, _visibleMarkerTypes)) {
+        _visibleMarkerTypes = parsed;
+        changed = true;
+      }
+    }
+
+    if (changed) notifyListeners();
   }
 
-  Future<void> setShowMarkers(bool value) async {
-    if (value == _showMarkers) return;
-    _showMarkers = value;
+  Future<void> setDisplayMode(ObservationDisplayMode mode) async {
+    if (mode == _displayMode) return;
+    _displayMode = mode;
     notifyListeners();
     final prefs = await _getPrefs();
-    await prefs.setBool(showMarkersKey, value);
+    await prefs.setString(displayModeKey, mode.key);
+    await prefs.setBool(showMarkersKey, mode != ObservationDisplayMode.off);
+  }
+
+  Future<void> setShowMarkers(bool value) => setDisplayMode(
+        value ? ObservationDisplayMode.markers : ObservationDisplayMode.off,
+      );
+
+  Future<void> toggleMarkerType(ObservationType type) async {
+    final updated = Set<ObservationType>.from(_visibleMarkerTypes);
+    if (!updated.remove(type)) {
+      updated.add(type);
+    }
+    _visibleMarkerTypes = updated;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setStringList(
+      visibleMarkerTypesKey,
+      updated.map((t) => t.key).toList(),
+    );
   }
 
   Future<void> saveLastPage(int page) async {
