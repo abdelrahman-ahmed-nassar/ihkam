@@ -13,6 +13,8 @@ import '../widgets/index_sheet/quran_index_sheet.dart';
 import '../widgets/mushaf_page.dart';
 import '../widgets/mushaf_settings_drawer.dart';
 import '../widgets/mushaf_top_hud.dart';
+import 'about_page.dart';
+import 'mutashabihat_list_page.dart';
 import 'tadabbur_list_page.dart';
 
 class QuranPage extends StatefulWidget {
@@ -80,40 +82,77 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openObservations() =>
       _pushAndJumpIfSelected(const ObservationsPage(), reloadCache: true);
 
+  Future<void> _openMutashabihat() async {
+    final result = await Navigator.of(context)
+        .push<({int pageNumber, int surah, int verse})>(
+      MaterialPageRoute(builder: (_) => const MutashabihatListPage()),
+    );
+    if (!mounted || result == null) return;
+    await _jumpAndOpenAyahSheet(
+      pageNumber: result.pageNumber,
+      surah: result.surah,
+      verse: result.verse,
+      initialTabIndex: 2,
+    );
+  }
+
   Future<void> _openTadabbur() async {
     final result = await Navigator.of(context)
         .push<({int pageNumber, int surah, int verse})>(
       MaterialPageRoute(builder: (_) => const TadabburListPage()),
     );
     if (!mounted || result == null) return;
+    await _jumpAndOpenAyahSheet(
+      pageNumber: result.pageNumber,
+      surah: result.surah,
+      verse: result.verse,
+      initialTabIndex: 3,
+    );
+  }
 
-    final targetPage = QuranPage.clampPage(result.pageNumber);
-    if (targetPage != _currentPage) {
-      _pageController.jumpToPage(targetPage - 1);
-    }
-    await _controller.loadPage(targetPage);
-    if (!mounted) return;
+  Future<void> _jumpAndOpenAyahSheet({
+    required int pageNumber,
+    required int surah,
+    required int verse,
+    required int initialTabIndex,
+  }) async {
+    var current = (pageNumber: pageNumber, surah: surah, verse: verse);
+    var tabIndex = initialTabIndex;
 
-    final obsNotifier = ValueNotifier(_controller.observationsForPage(targetPage));
-    void syncObs() {
-      obsNotifier.value = _controller.observationsForPage(targetPage);
-    }
+    while (mounted) {
+      final targetPage = QuranPage.clampPage(current.pageNumber);
+      if (targetPage != _currentPage) {
+        _pageController.jumpToPage(targetPage - 1);
+      }
+      await _controller.loadPage(targetPage);
+      if (!mounted) return;
 
-    _controller.addListener(syncObs);
-    try {
-      await showAyahDetailSheet(
-        context: context,
-        pageNumber: targetPage,
-        surah: result.surah,
-        verse: result.verse,
-        initialTabIndex: 3,
-        observationsListenable: obsNotifier,
-        onUpdateObservation: _controller.updateObservation,
-        onDeleteObservation: _controller.deleteObservation,
-      );
-    } finally {
-      _controller.removeListener(syncObs);
-      obsNotifier.dispose();
+      final obsNotifier =
+          ValueNotifier(_controller.observationsForPage(targetPage));
+      void syncObs() {
+        obsNotifier.value = _controller.observationsForPage(targetPage);
+      }
+
+      _controller.addListener(syncObs);
+      ({int pageNumber, int surah, int verse})? next;
+      try {
+        next = await showAyahDetailSheet(
+          context: context,
+          pageNumber: targetPage,
+          surah: current.surah,
+          verse: current.verse,
+          initialTabIndex: tabIndex,
+          observationsListenable: obsNotifier,
+          onUpdateObservation: _controller.updateObservation,
+          onDeleteObservation: _controller.deleteObservation,
+        );
+      } finally {
+        _controller.removeListener(syncObs);
+        obsNotifier.dispose();
+      }
+      if (next == null) break;
+      current = next;
+      tabIndex = 2;
     }
   }
 
@@ -122,6 +161,10 @@ class _QuranPageState extends State<QuranPage> {
 
   Future<void> _openAnalytics() =>
       _pushAndJumpIfSelected(const AnalyticsPage());
+
+  Future<void> _openAbout() => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const AboutPage()),
+      );
 
   Future<void> _openIndex(int initialTabIndex) async {
     final meta = _currentMeta();
@@ -162,9 +205,11 @@ class _QuranPageState extends State<QuranPage> {
             showMarkers: _controller.showMarkers,
             onChangedShowMarkers: _controller.setShowMarkers,
             onOpenReviewList: _openObservations,
+            onOpenMutashabihat: _openMutashabihat,
             onOpenTadabbur: _openTadabbur,
             onOpenAnalytics: _openAnalytics,
             onOpenFlashcards: _openFlashcards,
+            onOpenAbout: _openAbout,
           ),
           body: SafeArea(
             child: Column(
@@ -223,6 +268,13 @@ class _QuranPageState extends State<QuranPage> {
                               ),
                               onUpdateObservation: _controller.updateObservation,
                               onDeleteObservation: _controller.deleteObservation,
+                              onSelectAyahTarget: (target) =>
+                                  _jumpAndOpenAyahSheet(
+                                pageNumber: target.pageNumber,
+                                surah: target.surah,
+                                verse: target.verse,
+                                initialTabIndex: 2,
+                              ),
                             );
                           },
                         ),

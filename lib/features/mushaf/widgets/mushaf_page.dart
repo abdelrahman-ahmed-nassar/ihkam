@@ -31,6 +31,8 @@ class MushafPage extends StatefulWidget {
   ) onUpdateObservation;
   final Future<void> Function(MemorizationObservation observation)
       onDeleteObservation;
+  final ValueChanged<({int pageNumber, int surah, int verse})>?
+      onSelectAyahTarget;
 
   const MushafPage({
     super.key,
@@ -42,6 +44,7 @@ class MushafPage extends StatefulWidget {
     required this.onCreateObservation,
     required this.onUpdateObservation,
     required this.onDeleteObservation,
+    this.onSelectAyahTarget,
   });
 
   @override
@@ -207,7 +210,7 @@ class _MushafPageState extends State<MushafPage> {
     );
     if (ayah == null) return;
 
-    await showAyahDetailSheet(
+    final target = await showAyahDetailSheet(
       context: context,
       pageNumber: widget.pageNumber,
       surah: ayah.surah,
@@ -216,6 +219,9 @@ class _MushafPageState extends State<MushafPage> {
       onUpdateObservation: widget.onUpdateObservation,
       onDeleteObservation: widget.onDeleteObservation,
     );
+    if (target != null) {
+      widget.onSelectAyahTarget?.call(target);
+    }
   }
 
   @override

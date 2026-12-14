@@ -8,11 +8,14 @@ import '../../../core/widgets/sheet_handle.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/utils/observation_text_helper.dart';
 import '../../memorization/widgets/observation_action_sheet.dart';
+import 'ayah_mutashabihat_tab.dart';
 import 'ayah_tadabbur_tab.dart';
 
 /// Shows a modal bottom sheet for the tapped ayah with 4 tabs:
 /// observations in the ayah, Tafsir, Mutashabihat, and Tadabbur.
-Future<void> showAyahDetailSheet({
+/// Returns a target `(pageNumber, surah, verse)` if the user selects a similar
+/// ayah in the Mutashabihat tab.
+Future<({int pageNumber, int surah, int verse})?> showAyahDetailSheet({
   required BuildContext context,
   required int pageNumber,
   required int surah,
@@ -27,7 +30,7 @@ Future<void> showAyahDetailSheet({
   required Future<void> Function(MemorizationObservation observation)
       onDeleteObservation,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<({int pageNumber, int surah, int verse})>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paperBg,
@@ -74,7 +77,8 @@ class _AyahDetailContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final surahName = getSurahNameArabic(surah);
     final verseLabel = convertToArabicNumber('$verse');
-    final ayahQcf = getVerseQCF(surah, verse, verseEndSymbol: true);
+    final ayahQcf =
+        getVerseQCF(surah, verse, verseEndSymbol: true).replaceAll('\n', '');
     final screenHeight = MediaQuery.sizeOf(context).height;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final maxAvailable = screenHeight - bottomInset - 48;
@@ -170,10 +174,7 @@ class _AyahDetailContent extends StatelessWidget {
                         icon: Icons.menu_book_outlined,
                         title: 'التفسير',
                       ),
-                      const _ComingSoonTab(
-                        icon: Icons.compare_arrows_outlined,
-                        title: 'المتشابهات',
-                      ),
+                      AyahMutashabihatTab(surah: surah, verse: verse),
                       AyahTadabburTab(surah: surah, verse: verse),
                     ],
                   ),

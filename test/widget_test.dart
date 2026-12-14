@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ihkam/core/database/app_database.dart';
+import 'package:ihkam/core/quran/qcf_text_helper.dart';
 import 'package:ihkam/core/quran/quran_metadata.dart';
 import 'package:ihkam/features/memorization/data/analytics_repository.dart';
 import 'package:ihkam/features/memorization/data/observation_repository.dart';
 import 'package:ihkam/features/memorization/models/memorization_observation.dart';
 import 'package:ihkam/features/memorization/utils/flashcard_text_helper.dart';
 import 'package:ihkam/features/memorization/utils/observation_text_helper.dart';
+import 'package:ihkam/features/mushaf/data/mutashabihat_repository.dart';
 import 'package:ihkam/features/mushaf/data/tadabbur_repository.dart';
+import 'package:ihkam/features/mushaf/pages/mutashabihat_list_page.dart';
 import 'package:ihkam/features/mushaf/pages/quran_page.dart';
+import 'package:ihkam/features/mushaf/widgets/ayah_mutashabihat_tab.dart';
 import 'package:ihkam/features/mushaf/widgets/mushaf_page.dart';
 import 'package:ihkam/main.dart';
 import 'package:qcf_quran/qcf_quran.dart';
@@ -730,5 +734,354 @@ void main() {
     expect(page.pageNumber, 42);
     expect(find.text('حفظ التدبر'), findsOneWidget);
     expect(find.text('تدبر في آية الكرسي'), findsOneWidget);
+  });
+
+  test('MutashabihatRepository parses QUL phrases and converts 1-based ranges', () async {
+    final repo = MutashabihatRepository.withMaps(
+      phrases: {
+        '859': {
+          'surahs': 5,
+          'ayahs': 11,
+          'count': 13,
+          'ayah': {
+            '2:190': [
+              [1, 4],
+            ],
+            '2:244': [
+              [1, 4],
+            ],
+            '3:13': [
+              [9, 12],
+            ],
+          },
+        },
+      },
+      phraseVerses: {
+        '2:190': [859],
+      },
+    );
+
+    final results = await repo.getForAyah(2, 190);
+    expect(results, hasLength(1));
+    final phrase = results.first;
+    expect(phrase.surahCount, 5);
+    expect(phrase.ayahCount, 11);
+    expect(phrase.currentAyahRanges.first.start, 0);
+    expect(phrase.currentAyahRanges.first.end, 3);
+    expect(phrase.matches.map((m) => '${m.surah}:${m.verse}'), ['2:244', '3:13']);
+    expect(phrase.matches.last.ranges.first.start, 8);
+    expect(phrase.matches.last.ranges.first.end, 11);
+
+    expect(await repo.getForAyah(1, 1), isEmpty);
+  });
+
+  testWidgets('AyahMutashabihatTab renders matches and returns target page on tap', (
+    tester,
+  ) async {
+    final repo = MutashabihatRepository.withMaps(
+      phrases: {
+        '859': {
+          'surahs': 2,
+          'ayahs': 2,
+          'count': 2,
+          'ayah': {
+            '2:190': [
+              [1, 4],
+            ],
+            '2:255': [
+              [1, 3],
+            ],
+          },
+        },
+      },
+      phraseVerses: {
+        '2:190': [859],
+      },
+    );
+
+    ({int pageNumber, int surah, int verse})? poppedTarget;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async {
+                poppedTarget = await showModalBottomSheet<
+                    ({int pageNumber, int surah, int verse})>(
+                  context: context,
+                  builder: (_) => Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: AyahMutashabihatTab(
+                      surah: 2,
+                      verse: 190,
+                      repository: repo,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('٢ آيات • ٢ سور'), findsOneWidget);
+    expect(find.text('البقرة • آية ٢٥٥'), findsOneWidget);
+
+    await tester.tap(find.text('البقرة • آية ٢٥٥'));
+    await tester.pumpAndSettle();
+
+    expect(poppedTarget, (pageNumber: 42, surah: 2, verse: 255));
+  });
+
+  test('MutashabihatRepository loads bundled QUL assets for 2:190', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final phrases = await MutashabihatRepository.instance.getForAyah(2, 190);
+    expect(phrases, isNotEmpty);
+    expect(phrases.first.matches, isNotEmpty);
+  });
+
+  test('mapUthmaniWordRangesToQcfGlyphRanges accounts for waqf and Hizb glyphs', () {
+    // 2:7 has 12 Uthmani words and 2 waqf marks (after words 6 and 9) -> 14 QCF glyphs.
+    final glyphs27 = extractQcfGlyphs(2, 7);
+    final mapped27 = mapUthmaniWordRangesToQcfGlyphRanges(
+      surah: 2,
+      verse: 7,
+      glyphCount: glyphs27.length,
+      wordRanges: const [WordIndexRange(9, 11)],
+    );
+    expect(mapped27.single.start, 11);
+    expect(mapped27.single.end, 13);
+
+    // 2:10 has 12 Uthmani words and 1 waqf mark (after word 6) -> 13 QCF glyphs.
+    final glyphs210 = extractQcfGlyphs(2, 10);
+    final mapped210 = mapUthmaniWordRangesToQcfGlyphRanges(
+      surah: 2,
+      verse: 10,
+      glyphCount: glyphs210.length,
+      wordRanges: const [WordIndexRange(6, 8)],
+    );
+    expect(mapped210.single.start, 7);
+    expect(mapped210.single.end, 9);
+
+    // 2:26 starts with Rub el Hizb (۞), shifting word 0 to glyph 1.
+    final glyphs226 = extractQcfGlyphs(2, 26);
+    final mapped226 = mapUthmaniWordRangesToQcfGlyphRanges(
+      surah: 2,
+      verse: 26,
+      glyphCount: glyphs226.length,
+      wordRanges: const [WordIndexRange(0, 1)],
+    );
+    expect(mapped226.single.start, 1);
+    expect(mapped226.single.end, 2);
+  });
+
+  test('MutashabihatRepository.getAll loads all bundled phrases', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final all = await MutashabihatRepository.instance.getAll();
+    expect(all, hasLength(814));
+    expect(all.first.matches, isNotEmpty);
+    expect(all.first.normalizedSearchText, isNotEmpty);
+  });
+
+  testWidgets('opens المتشابهات from sidebar, filters by surah, opens occurrences, and jumps', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المتشابهات'));
+    await tester.pumpAndSettle();
+
+    // Filter by Surah Al-Baqarah using the shared SurahFilterChip.
+    await tester.tap(find.text('السورة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('٢. البقرة'));
+    await tester.pumpAndSettle();
+
+    // Tap the first phrase card to open its occurrences bottom sheet.
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+
+    // Tap the first matching ayah in Al-Baqarah to jump to its page and
+    // open its ayah modal on the المتشابهات tab.
+    final baqarahAyah = find.textContaining('البقرة • آية');
+    expect(baqarahAyah, findsWidgets);
+    await tester.tap(baqarahAyah.first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MushafPage), findsOneWidget);
+    expect(find.byType(TabBar), findsOneWidget);
+    expect(find.text('الموضع الأول'), findsOneWidget);
+  });
+
+  testWidgets('MutashabihatListPage sorts by mushaf order and most repeated', (
+    tester,
+  ) async {
+    final repo = MutashabihatRepository.withMaps(
+      phrases: {
+        'later_frequent': {
+          'surahs': 10,
+          'ayahs': 20,
+          'count': 25,
+          'source': {'key': '3:1', 'from': 1, 'to': 1},
+          'ayah': {
+            '3:1': [
+              [1, 1],
+            ],
+            '4:1': [
+              [1, 1],
+            ],
+          },
+        },
+        'earlier_rare': {
+          'surahs': 2,
+          'ayahs': 2,
+          'count': 2,
+          'source': {'key': '5:1', 'from': 1, 'to': 1},
+          'ayah': {
+            // Earliest appearance is 2:1 even though source is 5:1.
+            '2:1': [
+              [1, 1],
+            ],
+            '5:1': [
+              [1, 1],
+            ],
+          },
+        },
+      },
+      phraseVerses: const {},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MutashabihatListPage(repository: repo)),
+    );
+    await tester.pumpAndSettle();
+
+    // Default sort is mushafOrder by first appearance (2:1 < 3:1).
+    var cards = tester.widgetList<Text>(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.textContaining('آيات •'),
+      ),
+    ).toList();
+    expect(cards[0].data, '٢ آيات • ٢ سور');
+    expect(cards[1].data, '٢٠ آيات • ١٠ سور');
+
+    // Switch to mostRepeated.
+    await tester.tap(find.text('الأكثر تكراراً'));
+    await tester.pumpAndSettle();
+
+    cards = tester.widgetList<Text>(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.textContaining('آيات •'),
+      ),
+    ).toList();
+    expect(cards[0].data, '٢٠ آيات • ١٠ سور');
+    expect(cards[1].data, '٢ آيات • ٢ سور');
+  });
+
+  testWidgets('AyahMutashabihatTab caps preview at 3 matches and expands on tap', (
+    tester,
+  ) async {
+    final repo = MutashabihatRepository.withMaps(
+      phrases: {
+        'p1': {
+          'surahs': 5,
+          'ayahs': 6,
+          'count': 6,
+          'ayah': {
+            '2:190': [
+              [1, 2],
+            ],
+            '2:244': [
+              [1, 2],
+            ],
+            '3:13': [
+              [1, 2],
+            ],
+            '4:76': [
+              [1, 2],
+            ],
+            '5:35': [
+              [1, 2],
+            ],
+            '9:14': [
+              [1, 2],
+            ],
+          },
+        },
+      },
+      phraseVerses: {
+        '2:190': ['p1'],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Directionality(
+            textDirection: TextDirection.rtl,
+            child: AyahMutashabihatTab(
+              surah: 2,
+              verse: 190,
+              repository: repo,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // First 3 matches shown; 4th and 5th hidden behind "عرض الكل (٥)".
+    expect(find.text('الموضع الأول'), findsOneWidget);
+    expect(find.text('البقرة • آية ٢٤٤'), findsOneWidget);
+    expect(find.text('آل عمران • آية ١٣'), findsOneWidget);
+    expect(find.text('النساء • آية ٧٦'), findsOneWidget);
+    expect(find.text('المائدة • آية ٣٥'), findsNothing);
+    expect(find.text('عرض الكل (٥)'), findsOneWidget);
+
+    await tester.tap(find.text('عرض الكل (٥)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('المائدة • آية ٣٥'), findsOneWidget);
+    expect(find.text('التوبة • آية ١٤'), findsOneWidget);
+    expect(find.text('عرض أقل'), findsOneWidget);
+  });
+
+  testWidgets('opens AboutPage from bottom of sidebar drawer', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+
+    final aboutItem = find.text('عن التطبيق');
+    expect(aboutItem, findsOneWidget);
+
+    await tester.tap(aboutItem);
+    await tester.pumpAndSettle();
+
+    expect(find.text('المصادر وحقوق الاستخدام'), findsOneWidget);
+    expect(find.textContaining('qcf_quran'), findsOneWidget);
+    expect(find.textContaining('Mutashabihat ul Quran'), findsOneWidget);
   });
 }

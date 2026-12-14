@@ -1,4 +1,16 @@
+import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
+
+/// 0-based inclusive word index range `[start, end]` within an ayah.
+@immutable
+class WordIndexRange {
+  final int start;
+  final int end;
+
+  const WordIndexRange(this.start, this.end);
+
+  bool contains(int index) => index >= start && index <= end;
+}
 
 /// Returns the QCF font family name for a 1-based Mushaf [pageNumber].
 String qcfPageFont(int pageNumber) =>
@@ -13,3 +25,101 @@ List<String> extractQcfGlyphs(int surah, int verse) {
       if (rune != 0x0A) String.fromCharCode(rune),
   ];
 }
+
+/// Builds QCF [InlineSpan]s for ([surah], [verse]), highlighting any glyph whose
+/// corresponding Uthmani 0-based word index falls within [highlightRanges].
+List<InlineSpan> buildHighlightedAyahSpans({
+  required int surah,
+  required int verse,
+  required List<WordIndexRange> highlightRanges,
+  required Color highlightColor,
+  bool includeVerseEnd = true,
+}) {
+  final glyphs = extractQcfGlyphs(surah, verse);
+  final glyphRanges = mapUthmaniWordRangesToQcfGlyphRanges(
+    surah: surah,
+    verse: verse,
+    glyphCount: glyphs.length,
+    wordRanges: highlightRanges,
+  );
+  final spans = <InlineSpan>[];
+
+  for (var i = 0; i < glyphs.length; i++) {
+    final highlighted = glyphRanges.any((r) => r.contains(i));
+    spans.add(
+      TextSpan(
+        text: glyphs[i],
+        style: highlighted ? TextStyle(backgroundColor: highlightColor) : null,
+      ),
+    );
+  }
+
+  if (includeVerseEnd) {
+    spans.add(TextSpan(text: getVerseNumberQCF(surah, verse)));
+  }
+  return spans;
+}
+
+/// Maps 0-based Uthmani word index ranges (such as QUL Mutashabihat ranges)
+/// to 0-based QCF glyph index ranges, accounting for standalone QCF waqf,
+/// sajdah, and Rub-el-Hizb glyphs that QUL does not count as separate words.
+List<WordIndexRange> mapUthmaniWordRangesToQcfGlyphRanges({
+  required int surah,
+  required int verse,
+  required int glyphCount,
+  required List<WordIndexRange> wordRanges,
+}) {
+  if (wordRanges.isEmpty || glyphCount <= 0) return const [];
+
+  final words = getVerse(surah, verse, verseEndSymbol: false)
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty || words.length == glyphCount) {
+    return wordRanges;
+  }
+
+  final wordToGlyph = List<int>.filled(words.length, 0);
+  var gIdx = 0;
+  final remainingExtra = <int>[];
+  for (final w in words) {
+    var extra = 0;
+    for (final rune in w.runes) {
+      if (_isExtraQcfGlyphRune(rune)) extra++;
+    }
+    remainingExtra.add(extra);
+  }
+
+  for (var i = 0; i < words.length; i++) {
+    final w = words[i];
+    if (w.runes.isNotEmpty && w.runes.first == 0x06DE && gIdx + 1 < glyphCount) {
+      // Rub el Hizb (۞) is rendered as its own leading QCF glyph.
+      gIdx++;
+    }
+
+    wordToGlyph[i] = gIdx.clamp(0, glyphCount - 1);
+    if (gIdx < glyphCount) {
+      gIdx++;
+    }
+
+    // Trailing waqf/sajdah marks are separate glyphs in QCF, unless skipping
+    // would leave fewer glyphs than remaining words.
+    final trailingMarks =
+        remainingExtra[i] - (w.runes.isNotEmpty && w.runes.first == 0x06DE ? 1 : 0);
+    final remainingWords = words.length - 1 - i;
+    if (trailingMarks > 0 && gIdx + trailingMarks + remainingWords <= glyphCount) {
+      gIdx += trailingMarks;
+    }
+  }
+
+  return [
+    for (final r in wordRanges)
+      WordIndexRange(
+        wordToGlyph[r.start.clamp(0, words.length - 1)],
+        wordToGlyph[r.end.clamp(0, words.length - 1)],
+      ),
+  ];
+}
+
+bool _isExtraQcfGlyphRune(int rune) =>
+    (rune >= 0x06D6 && rune <= 0x06DC) || rune == 0x06DE || rune == 0x06E9;
