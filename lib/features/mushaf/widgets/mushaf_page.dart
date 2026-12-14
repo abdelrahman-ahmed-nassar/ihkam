@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
@@ -7,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/widgets/observation_action_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
+import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
 
 /// Renders a single Mushaf page with per-word QCF spans, supporting
@@ -49,11 +49,10 @@ class MushafPage extends StatefulWidget {
 
 class _MushafPageState extends State<MushafPage> {
   final GlobalKey _textKey = GlobalKey();
+  final MushafWordHitTester _hitTester = MushafWordHitTester();
   late QcfPageData _pageData;
   List<WordSpanEntry> _wordEntries = const [];
-
-  WordPosition? _dragStart;
-  WordPosition? _dragEnd;
+  WordSelectionRange? _selection;
 
   @override
   void initState() {
@@ -62,12 +61,22 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hitTester.invalidate();
+  }
+
+  @override
   void didUpdateWidget(covariant MushafPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.pageNumber != widget.pageNumber) {
       _pageData = _buildPageData(widget.pageNumber);
-      _dragStart = null;
-      _dragEnd = null;
+      _selection = null;
+      _hitTester.invalidate();
+    } else if (oldWidget.sp != widget.sp ||
+        oldWidget.h != widget.h ||
+        oldWidget.theme != widget.theme) {
+      _hitTester.invalidate();
     }
   }
 
@@ -82,17 +91,8 @@ class _MushafPageState extends State<MushafPage> {
     return QcfPageData.forPage(pageNumber);
   }
 
-  bool _isInActiveSelection(WordPosition pos) {
-    final start = _dragStart;
-    final end = _dragEnd;
-    if (start == null || end == null) return false;
-    final lo = start <= end ? start : end;
-    final hi = start <= end ? end : start;
-    return pos >= lo && pos <= hi;
-  }
-
   Color? _backgroundColorForWord(WordPosition pos) {
-    if (_isInActiveSelection(pos)) return AppColors.selectionTint;
+    if (_selection?.contains(pos) ?? false) return AppColors.selectionTint;
     Color? color;
     for (final obs in widget.observations) {
       if (obs.contains(pos)) {
@@ -109,11 +109,11 @@ class _MushafPageState extends State<MushafPage> {
       verse: verse,
       wordIndex: wordCount - 1,
     );
-    if (_isInActiveSelection(lastWord)) {
-      final hi = (_dragStart! <= _dragEnd!) ? _dragEnd! : _dragStart!;
-      if (hi.surah > surah || hi.verse > verse) {
-        return AppColors.selectionTint;
-      }
+    final sel = _selection;
+    if (sel != null &&
+        sel.contains(lastWord) &&
+        (sel.end.surah > surah || sel.end.verse > verse)) {
+      return AppColors.selectionTint;
     }
     for (final obs in widget.observations) {
       if (obs.contains(lastWord) &&
@@ -124,102 +124,62 @@ class _MushafPageState extends State<MushafPage> {
     return null;
   }
 
-  RenderParagraph? _findRenderParagraph() {
-    RenderObject? ro = _textKey.currentContext?.findRenderObject();
-    while (ro != null && ro is! RenderParagraph) {
-      RenderObject? child;
-      ro.visitChildren((c) => child ??= c);
-      ro = child;
-    }
-    return ro is RenderParagraph ? ro : null;
-  }
-
   WordPosition? _wordAtGlobalPosition(Offset globalPos) {
-    final paragraph = _findRenderParagraph();
-    if (paragraph == null || _wordEntries.isEmpty) return null;
-
-    final localPos = paragraph.globalToLocal(globalPos);
-    if (!paragraph.paintBounds.inflate(12).contains(localPos)) return null;
-
-    final textPos = paragraph.getPositionForOffset(localPos);
-    final offset = textPos.affinity == TextAffinity.upstream && textPos.offset > 0
-        ? textPos.offset - 1
-        : textPos.offset;
-
-    // Binary search sorted _wordEntries by half-open [startOffset, endOffset).
-    var lo = 0;
-    var hi = _wordEntries.length - 1;
-    while (lo <= hi) {
-      final mid = (lo + hi) >> 1;
-      final entry = _wordEntries[mid];
-      if (offset < entry.startOffset) {
-        hi = mid - 1;
-      } else if (offset >= entry.endOffset) {
-        lo = mid + 1;
-      } else {
-        return entry.position;
-      }
-    }
-
-    // Snap to nearest adjacent word when pointer is on a newline or verse marker.
-    if (lo >= _wordEntries.length) return _wordEntries.last.position;
-    if (hi < 0) return _wordEntries.first.position;
-    final distLo = (_wordEntries[lo].startOffset - offset).abs();
-    final distHi = (offset - (_wordEntries[hi].endOffset - 1)).abs();
-    return (distLo <= distHi ? _wordEntries[lo] : _wordEntries[hi]).position;
+    return _hitTester.hitTest(
+      textKey: _textKey,
+      entries: _wordEntries,
+      globalPosition: globalPos,
+    );
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
     final word = _wordAtGlobalPosition(details.globalPosition);
     if (word == null) return;
     HapticFeedback.selectionClick();
-    setState(() {
-      _dragStart = word;
-      _dragEnd = word;
-    });
+    setState(() => _selection = WordSelectionRange.single(word));
   }
 
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
-    if (_dragStart == null) return;
+    final sel = _selection;
+    if (sel == null) return;
     final word = _wordAtGlobalPosition(details.globalPosition);
-    if (word != null && word != _dragEnd) {
-      setState(() => _dragEnd = word);
+    if (word != null && word != sel.focus) {
+      setState(() => _selection = sel.extendTo(word));
     }
   }
 
   Future<void> _onLongPressEnd(LongPressEndDetails details) async {
-    final start = _dragStart;
-    final end = _dragEnd;
-    if (start == null || end == null) return;
+    final sel = _selection;
+    if (sel == null) return;
 
     final result = await showObservationPickerSheet(
       context: context,
       pageNumber: widget.pageNumber,
-      a: start,
-      b: end,
+      a: sel.start,
+      b: sel.end,
     );
     if (!mounted) return;
 
-    setState(() {
-      _dragStart = null;
-      _dragEnd = null;
-    });
+    setState(() => _selection = null);
 
     if (result != null) {
-      await widget.onCreateObservation(start, end, result.type, result.note);
+      await widget.onCreateObservation(
+        sel.start,
+        sel.end,
+        result.type,
+        result.note,
+      );
     }
   }
 
   void _onLongPressCancel() {
-    if (_dragStart != null || _dragEnd != null) {
-      setState(() {
-        _dragStart = null;
-        _dragEnd = null;
-      });
+    if (_selection != null) {
+      setState(() => _selection = null);
     }
   }
 
   Future<void> _onTapUp(TapUpDetails details) async {
+    if (_selection != null) return;
     final word = _wordAtGlobalPosition(details.globalPosition);
     if (word == null) return;
 
