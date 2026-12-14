@@ -113,6 +113,31 @@ For a connected iPhone, select a development team in Xcode and use `flutter run 
 
 ## 6. Build and distribute a release
 
+### Local release workflow (`scripts/release.sh`)
+
+To bump the version, run checks (`flutter pub get`, `flutter analyze --no-pub`, `flutter test`), and package release artifacts for all channels into `dist/v<version>/`:
+
+```sh
+# Build current version for Android channels (Telegram, APKPure, Google Play)
+./scripts/release.sh
+
+# Bump patch version, run checks, build Android, and commit + tag
+./scripts/release.sh --bump patch --commit
+
+# Set an explicit version and include iOS IPA (macOS + Xcode signing)
+./scripts/release.sh --version 1.0.1+2 --ios --commit
+```
+
+Available flags:
+- `--bump <patch|minor|major|build>` — increment `version:` in `pubspec.yaml`
+- `--version <X.Y.Z+N>` — set an explicit version in `pubspec.yaml`
+- `--ios` — also build the iOS `.ipa` on macOS
+- `--no-split` — skip `--split-per-abi` APKs
+- `--skip-checks` — skip `flutter analyze` and `flutter test`
+- `--commit` — commit `pubspec.yaml` and create an annotated git tag `v<version>`
+
+Each run outputs `Ihkam-v<version>-universal.apk`, per-ABI APKs (`-arm64-v8a.apk`, `-armeabi-v7a.apk`, `-x86_64.apk`) for Telegram/APKPure, `Ihkam-v<version>.aab` for Google Play, optional `Ihkam-v<version>.ipa` for TestFlight/App Store, `SHA256SUMS.txt`, and `RELEASE_NOTES.txt`.
+
 Set the release version in `pubspec.yaml`, for example `version: 1.0.0+1`. The portion before `+` is the user-visible version. Increment the build number for each store upload. Flutter also accepts `--build-name` and `--build-number` on build commands.
 
 Before the first store build, register permanent Android and iOS app IDs. The generated IDs still use `com.example`. Configure the Android upload key in Gradle and configure the Apple team, bundle identifier, and signing in Xcode. The current Android release build configuration uses the debug key, so it needs upload signing before publishing to Google Play. Keep signing keys and passwords out of Git.

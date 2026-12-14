@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/quran/quran_metadata.dart';
+import '../../../core/update/app_update_checker.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/pages/analytics_page.dart';
 import '../../memorization/pages/flashcards_page.dart';
@@ -64,6 +65,11 @@ class _QuranPageState extends State<QuranPage> {
     _controller.loadPreferences();
     _controller.preloadAround(_currentPage);
     _loadBookmarks();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppUpdateChecker.checkInBackground(context);
+      }
+    });
   }
 
   Future<void> _loadBookmarks() async {
@@ -99,10 +105,12 @@ class _QuranPageState extends State<QuranPage> {
     return (surah: meta.startSurah, juz: meta.juzId);
   }
 
-  Future<void> _pushAndJumpIfSelected(Widget page, {bool reloadCache = false}) async {
-    final targetPage = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => page),
-    );
+  Future<void> _pushAndJumpIfSelected(
+    Widget page, {
+    bool reloadCache = false,
+  }) async {
+    final targetPage = await Navigator.of(context)
+        .push<int>(MaterialPageRoute(builder: (_) => page));
     if (!mounted) return;
     if (reloadCache) {
       _controller.clearCacheAndReload(_currentPage);
@@ -125,8 +133,8 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openMutashabihat() async {
     final result = await Navigator.of(context)
         .push<({int pageNumber, int surah, int verse})>(
-      MaterialPageRoute(builder: (_) => const MutashabihatListPage()),
-    );
+          MaterialPageRoute(builder: (_) => const MutashabihatListPage()),
+        );
     if (!mounted || result == null) return;
     await _jumpAndOpenAyahSheet(
       pageNumber: result.pageNumber,
@@ -139,8 +147,8 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openTadabbur() async {
     final result = await Navigator.of(context)
         .push<({int pageNumber, int surah, int verse})>(
-      MaterialPageRoute(builder: (_) => const TadabburListPage()),
-    );
+          MaterialPageRoute(builder: (_) => const TadabburListPage()),
+        );
     if (!mounted || result == null) return;
     await _jumpAndOpenAyahSheet(
       pageNumber: result.pageNumber,
@@ -167,8 +175,9 @@ class _QuranPageState extends State<QuranPage> {
       await _controller.loadPage(targetPage);
       if (!mounted) return;
 
-      final obsNotifier =
-          ValueNotifier(_controller.observationsForPage(targetPage));
+      final obsNotifier = ValueNotifier(
+        _controller.observationsForPage(targetPage),
+      );
       void syncObs() {
         obsNotifier.value = _controller.observationsForPage(targetPage);
       }
@@ -202,9 +211,9 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openAnalytics() =>
       _pushAndJumpIfSelected(const AnalyticsPage());
 
-  Future<void> _openAbout() => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const AboutPage()),
-      );
+  Future<void> _openAbout() =>
+      Navigator.of(context)
+          .push<void>(MaterialPageRoute(builder: (_) => const AboutPage()));
 
   Future<void> _openIndex(int initialTabIndex) async {
     final meta = _currentMeta();
@@ -274,8 +283,8 @@ class _QuranPageState extends State<QuranPage> {
                       final baseFontSize = mq.size.width < 360
                           ? 20.0
                           : mq.size.width >= 600
-                              ? 15.0
-                              : 23.1;
+                          ? 15.0
+                          : 23.1;
                       final verseHeight =
                           ((constraints.maxHeight * 0.97) /
                                   (15 * baseFontSize * 1.sp * 1.h))
@@ -301,26 +310,29 @@ class _QuranPageState extends State<QuranPage> {
                               sp: 1.sp,
                               h: 1.h,
                               theme: QcfThemeData(verseHeight: verseHeight),
-                              observations:
-                                  _controller.observationsForPage(page),
+                              observations: _controller.observationsForPage(
+                                page,
+                              ),
                               displayMode: _controller.displayMode,
                               onCreateObservation: (a, b, type, note) =>
                                   _controller.createObservation(
-                                page,
-                                a,
-                                b,
-                                type,
-                                note,
-                              ),
-                              onUpdateObservation: _controller.updateObservation,
-                              onDeleteObservation: _controller.deleteObservation,
+                                    page,
+                                    a,
+                                    b,
+                                    type,
+                                    note,
+                                  ),
+                              onUpdateObservation:
+                                  _controller.updateObservation,
+                              onDeleteObservation:
+                                  _controller.deleteObservation,
                               onSelectAyahTarget: (target) =>
                                   _jumpAndOpenAyahSheet(
-                                pageNumber: target.pageNumber,
-                                surah: target.surah,
-                                verse: target.verse,
-                                initialTabIndex: 2,
-                              ),
+                                    pageNumber: target.pageNumber,
+                                    surah: target.surah,
+                                    verse: target.verse,
+                                    initialTabIndex: 2,
+                                  ),
                             );
                           },
                         ),
