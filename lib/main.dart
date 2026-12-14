@@ -29,7 +29,14 @@ class MyApp extends StatelessWidget {
           ).copyWith(textScaler: const TextScaler.linear(1)),
           child: MaterialApp(
             title: 'إحكام',
+            locale: const Locale('ar'),
             debugShowCheckedModeBanner: false,
+            builder: (context, child) {
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: QuranPage(initialPageNumber: initialPageNumber),
           ),
         );

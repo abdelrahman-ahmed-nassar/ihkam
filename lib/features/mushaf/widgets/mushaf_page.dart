@@ -141,9 +141,12 @@ class _MushafPageState extends State<MushafPage> {
     final localPos = paragraph.globalToLocal(globalPos);
     if (!paragraph.paintBounds.inflate(12).contains(localPos)) return null;
 
-    final offset = paragraph.getPositionForOffset(localPos).offset;
+    final textPos = paragraph.getPositionForOffset(localPos);
+    final offset = textPos.affinity == TextAffinity.upstream && textPos.offset > 0
+        ? textPos.offset - 1
+        : textPos.offset;
 
-    // Binary search sorted _wordEntries by startOffset.
+    // Binary search sorted _wordEntries by half-open [startOffset, endOffset).
     var lo = 0;
     var hi = _wordEntries.length - 1;
     while (lo <= hi) {
@@ -151,7 +154,7 @@ class _MushafPageState extends State<MushafPage> {
       final entry = _wordEntries[mid];
       if (offset < entry.startOffset) {
         hi = mid - 1;
-      } else if (offset > entry.endOffset) {
+      } else if (offset >= entry.endOffset) {
         lo = mid + 1;
       } else {
         return entry.position;
@@ -162,7 +165,7 @@ class _MushafPageState extends State<MushafPage> {
     if (lo >= _wordEntries.length) return _wordEntries.last.position;
     if (hi < 0) return _wordEntries.first.position;
     final distLo = (_wordEntries[lo].startOffset - offset).abs();
-    final distHi = (offset - _wordEntries[hi].endOffset).abs();
+    final distHi = (offset - (_wordEntries[hi].endOffset - 1)).abs();
     return (distLo <= distHi ? _wordEntries[lo] : _wordEntries[hi]).position;
   }
 
