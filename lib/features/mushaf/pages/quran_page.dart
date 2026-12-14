@@ -47,7 +47,6 @@ class QuranPage extends StatefulWidget {
 }
 
 class _QuranPageState extends State<QuranPage> {
-  static const double _pageViewportFraction = 1.14;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late int _currentPage;
   late final PageController _pageController;
@@ -59,10 +58,7 @@ class _QuranPageState extends State<QuranPage> {
   void initState() {
     super.initState();
     _currentPage = QuranPage.clampPage(widget.initialPageNumber);
-    _pageController = PageController(
-      initialPage: _currentPage - 1,
-      viewportFraction: _pageViewportFraction,
-    );
+    _pageController = PageController(initialPage: _currentPage - 1);
     _controller = MushafObservationController(
       repository: widget.observationRepository,
     );
@@ -322,20 +318,14 @@ class _QuranPageState extends State<QuranPage> {
                               palette: palette,
                               verseHeight: verseHeight,
                             );
-                            final gutterHalf =
-                                constraints.maxWidth * (_pageViewportFraction - 1) / 2;
-                            return Center(
-                              child: SizedBox(
-                                width: constraints.maxWidth,
-                                child: MushafPage(
-                                  pageNumber: page,
-                                  sp: 1.sp,
-                                  h: 1.h,
-                                  theme: qcfTheme,
-                                  swipeGutterHalf: gutterHalf,
-                                  observations: _controller.observationsForPage(
-                                    page,
-                                  ),
+                            return MushafPage(
+                              pageNumber: page,
+                              sp: 1.sp,
+                              h: 1.h,
+                              theme: qcfTheme,
+                              observations: _controller.observationsForPage(
+                                page,
+                              ),
                               displayMode: _controller.displayMode,
                               onCreateObservation: (a, b, type, note) =>
                                   _controller.createObservation(
@@ -349,15 +339,13 @@ class _QuranPageState extends State<QuranPage> {
                                   _controller.updateObservation,
                               onDeleteObservation:
                                   _controller.deleteObservation,
-                                  onSelectAyahTarget: (target) =>
-                                      _jumpAndOpenAyahSheet(
-                                        pageNumber: target.pageNumber,
-                                        surah: target.surah,
-                                        verse: target.verse,
-                                        initialTabIndex: 2,
-                                      ),
-                                ),
-                              ),
+                              onSelectAyahTarget: (target) =>
+                                  _jumpAndOpenAyahSheet(
+                                    pageNumber: target.pageNumber,
+                                    surah: target.surah,
+                                    verse: target.verse,
+                                    initialTabIndex: 2,
+                                  ),
                             );
                           },
                         ),

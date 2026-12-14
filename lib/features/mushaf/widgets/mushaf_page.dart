@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
-import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/models/observation_display_mode.dart';
@@ -11,7 +10,6 @@ import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
 import 'ayah_detail_sheet.dart';
-import 'rub_checkpoint_badge.dart';
 
 /// Renders a single Mushaf page with per-word QCF spans, supporting
 /// long-press-and-drag word range selection and tapping an ayah to open its
@@ -38,7 +36,6 @@ class MushafPage extends StatefulWidget {
       onDeleteObservation;
   final ValueChanged<({int pageNumber, int surah, int verse})>?
       onSelectAyahTarget;
-  final double swipeGutterHalf;
 
   const MushafPage({
     super.key,
@@ -52,7 +49,6 @@ class MushafPage extends StatefulWidget {
     required this.onUpdateObservation,
     required this.onDeleteObservation,
     this.onSelectAyahTarget,
-    this.swipeGutterHalf = 0.0,
   });
 
   @override
@@ -69,8 +65,6 @@ class _MushafPageState extends State<MushafPage> {
   late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
   final ValueNotifier<List<({Rect rect, Color color})>> _underlineNotifier =
       ValueNotifier(const []);
-  final ValueNotifier<double?> _rubBadgeCenterY = ValueNotifier(null);
-  bool _rubBadgeDirty = true;
 
   @override
   void initState() {
@@ -83,7 +77,6 @@ class _MushafPageState extends State<MushafPage> {
   void dispose() {
     _observationsNotifier.dispose();
     _underlineNotifier.dispose();
-    _rubBadgeCenterY.dispose();
     super.dispose();
   }
 
@@ -91,7 +84,6 @@ class _MushafPageState extends State<MushafPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _hitTester.invalidate();
-    _rubBadgeDirty = true;
   }
 
   @override
@@ -100,14 +92,10 @@ class _MushafPageState extends State<MushafPage> {
     if (oldWidget.pageNumber != widget.pageNumber) {
       _pageData = _buildPageData(widget.pageNumber);
       _selection = null;
-      _rubBadgeCenterY.value = null;
-      _rubBadgeDirty = true;
       _hitTester.invalidate();
     } else if (oldWidget.sp != widget.sp ||
         oldWidget.h != widget.h ||
-        oldWidget.theme != widget.theme ||
-        oldWidget.swipeGutterHalf != widget.swipeGutterHalf) {
-      _rubBadgeDirty = true;
+        oldWidget.theme != widget.theme) {
       _hitTester.invalidate();
     }
     if (oldWidget.observations != widget.observations) {
@@ -198,46 +186,6 @@ class _MushafPageState extends State<MushafPage> {
       }
 
       _underlineNotifier.value = segments;
-    });
-  }
-
-  void _scheduleRubBadgeUpdate(PageMeta meta) {
-    if (!_rubBadgeDirty) return;
-    _rubBadgeDirty = false;
-
-    final rubId = meta.startingRubId;
-    final rubGlobalAyah = meta.startingRubGlobalAyah;
-    if (rubId == null || rubGlobalAyah == null || widget.swipeGutterHalf <= 0) {
-      if (_rubBadgeCenterY.value != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _rubBadgeCenterY.value = null;
-        });
-      }
-      return;
-    }
-
-    final target = ayahFromGlobalId(rubGlobalAyah);
-    WordSpanEntry? firstWord;
-    for (final entry in _wordEntries) {
-      if (entry.position.surah == target.surah &&
-          entry.position.verse == target.verse) {
-        firstWord = entry;
-        break;
-      }
-    }
-    if (firstWord == null) return;
-    final entry = firstWord;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final boxes = _hitTester.getWordBoxes(
-        textKey: _textKey,
-        entries: [entry],
-      );
-      final centerY = boxes.isNotEmpty ? boxes.first.rect.center.dy : null;
-      if (_rubBadgeCenterY.value != centerY) {
-        _rubBadgeCenterY.value = centerY;
-      }
     });
   }
 
@@ -379,9 +327,7 @@ class _MushafPageState extends State<MushafPage> {
     );
     _wordEntries = built.wordEntries;
     _verseEndEntries = built.verseEndEntries;
-    final meta = pageMeta(widget.pageNumber);
     _scheduleUnderlineUpdate();
-    _scheduleRubBadgeUpdate(meta);
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -392,63 +338,38 @@ class _MushafPageState extends State<MushafPage> {
       onLongPressCancel: _onLongPressCancel,
       child: Scrollbar(
         child: SingleChildScrollView(
-          clipBehavior: Clip.none,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: screenSize.height),
             child: SizedBox(
               width: double.infinity,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CustomPaint(
-                    painter: MushafDottedUnderlinePainter(
-                      segmentsListenable: _underlineNotifier,
-                    ),
-                    child: Text.rich(
-                      TextSpan(children: built.spans),
-                      key: _textKey,
-                      locale: const Locale("ar"),
-                      textAlign: TextAlign.center,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontFamily: _pageData.pageFont,
-                        package: 'qcf_quran',
-                        fontSize: isPortrait
-                            ? baseFontSize
-                            : (widget.pageNumber == 1 || widget.pageNumber == 2)
-                                ? 20 * widget.sp
-                                : baseFontSize - (17 * widget.sp),
-                        color: widget.theme.verseTextColor,
-                        height: isPortrait
-                            ? (widget.pageNumber == 1 || widget.pageNumber == 2)
-                                ? 2.2 * widget.h
-                                : widget.theme.verseHeight * widget.h
-                            : 4 * widget.h,
-                        letterSpacing: widget.theme.letterSpacing,
-                        wordSpacing: widget.theme.wordSpacing,
-                      ),
-                    ),
+              child: CustomPaint(
+                painter: MushafDottedUnderlinePainter(
+                  segmentsListenable: _underlineNotifier,
+                ),
+                child: Text.rich(
+                  TextSpan(children: built.spans),
+                  key: _textKey,
+                  locale: const Locale("ar"),
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: _pageData.pageFont,
+                    package: 'qcf_quran',
+                    fontSize: isPortrait
+                        ? baseFontSize
+                        : (widget.pageNumber == 1 || widget.pageNumber == 2)
+                            ? 20 * widget.sp
+                            : baseFontSize - (17 * widget.sp),
+                    color: widget.theme.verseTextColor,
+                    height: isPortrait
+                        ? (widget.pageNumber == 1 || widget.pageNumber == 2)
+                            ? 2.2 * widget.h
+                            : widget.theme.verseHeight * widget.h
+                        : 4 * widget.h,
+                    letterSpacing: widget.theme.letterSpacing,
+                    wordSpacing: widget.theme.wordSpacing,
                   ),
-                  if (meta.startingRubId != null && widget.swipeGutterHalf > 0)
-                    ValueListenableBuilder<double?>(
-                      valueListenable: _rubBadgeCenterY,
-                      builder: (context, centerY, _) {
-                        if (centerY == null) return const SizedBox.shrink();
-                        final top = (centerY - RubCheckpointBadge.badgeHeight / 2)
-                            .clamp(0.0, double.infinity);
-                        return Positioned(
-                          top: top,
-                          right: -(widget.swipeGutterHalf +
-                              RubCheckpointBadge.badgeWidth / 2),
-                          child: IgnorePointer(
-                            child: RubCheckpointBadge(
-                              rubId: meta.startingRubId!,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                ],
+                ),
               ),
             ),
           ),
