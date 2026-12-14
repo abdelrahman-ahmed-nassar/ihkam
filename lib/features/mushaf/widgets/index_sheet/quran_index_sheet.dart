@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/pill_search_field.dart';
 import '../../../../core/widgets/sheet_handle.dart';
+import 'ayah_search_tab.dart';
 import 'juz_index_tab.dart';
 import 'page_index_tab.dart';
 import 'surah_index_tab.dart';
@@ -31,15 +32,15 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
-  static const _tabHints = ['السورة', 'الجزء', 'الصفحة'];
+  static const _tabHints = ['السورة', 'الجزء', 'الصفحة', 'ابحث عن كلمة أو آية...'];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 2),
+      initialIndex: widget.initialTabIndex.clamp(0, 3),
     );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) setState(() {});
@@ -102,6 +103,7 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
                   Tab(text: 'السورة'),
                   Tab(text: 'الجزء'),
                   Tab(text: 'الصفحة'),
+                  Tab(text: 'البحث'),
                 ],
               ),
               Padding(
@@ -134,6 +136,10 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
                     PageIndexTab(
                       query: _query,
                       currentPage: widget.currentPage,
+                      onSelectPage: _selectPage,
+                    ),
+                    AyahSearchTab(
+                      query: _query,
                       onSelectPage: _selectPage,
                     ),
                   ],
