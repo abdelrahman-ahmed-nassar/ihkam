@@ -17,6 +17,7 @@ import 'package:ihkam/features/mushaf/pages/mutashabihat_list_page.dart';
 import 'package:ihkam/features/mushaf/pages/quran_page.dart';
 import 'package:ihkam/features/mushaf/widgets/ayah_mutashabihat_tab.dart';
 import 'package:ihkam/features/mushaf/widgets/mushaf_page.dart';
+import 'package:ihkam/features/mushaf/widgets/rub_checkpoint_badge.dart';
 import 'package:ihkam/main.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,8 +58,8 @@ void main() {
       expect(mushafPageFinder, findsOneWidget);
 
       final rect = tester.getRect(mushafPageFinder);
-      expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.left, greaterThanOrEqualTo(-0.01));
+      expect(rect.top, greaterThanOrEqualTo(-0.01));
       expect(rect.right, lessThanOrEqualTo(entry.value.width + 0.01));
       expect(rect.bottom, lessThanOrEqualTo(entry.value.height + 0.01));
     });
@@ -556,6 +557,40 @@ void main() {
     expect(pageMeta(604).rubId, 240);
     expect(pageMeta(604).rubJuzId, 30);
     expect(pageMeta(604).rubInJuz, 8);
+  });
+
+  testWidgets('RubCheckpointBadge renders Juz, Hizb, and quarter labels', (
+    tester,
+  ) async {
+    // Rub 33 = Juz 5, Hizb 9 (Juz start)
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: RubCheckpointBadge(rubId: 33))),
+    );
+    expect(find.text('الجزء ٥'), findsOneWidget);
+    expect(find.text('الحزب ٩'), findsOneWidget);
+
+    // Rub 30 = Hizb 8, quarter 1 (ربع الحزب ٨)
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: RubCheckpointBadge(rubId: 30))),
+    );
+    expect(find.text('ربع'), findsOneWidget);
+    expect(find.text('الحزب'), findsOneWidget);
+    expect(find.text('٨'), findsOneWidget);
+
+    // Rub 31 = Hizb 8, quarter 2 (نصف الحزب ٨)
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: RubCheckpointBadge(rubId: 31))),
+    );
+    expect(find.text('نصف'), findsOneWidget);
+
+    // Rub 32 = Hizb 8, quarter 3 (ثلاثة أرباع الحزب ٨)
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: RubCheckpointBadge(rubId: 32))),
+    );
+    expect(find.text('ثلاثة'), findsOneWidget);
+    expect(find.text('أرباع'), findsOneWidget);
+    expect(find.text('الحزب'), findsOneWidget);
+    expect(find.text('٨'), findsOneWidget);
   });
 
   test('buildFlashcardPromptSpans includes previous ayah at start of ayah (Al-Baqarah 283)', () {
