@@ -66,26 +66,27 @@ class _TadabburListPageState extends State<TadabburListPage> {
         ? _notes
         : _notes.where((n) => n.surah == _selectedSurah).toList();
 
+    final palette = AppColors.of(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.paperBg,
+        backgroundColor: palette.paperBg,
         appBar: AppBar(
-          backgroundColor: AppColors.paperBg,
+          backgroundColor: palette.paperBg,
           elevation: 0,
           scrolledUnderElevation: 0,
-          iconTheme: const IconThemeData(color: AppColors.ink),
-          title: const Text(
+          iconTheme: IconThemeData(color: palette.ink),
+          title: Text(
             'التدبر',
             style: TextStyle(
-              color: AppColors.ink,
+              color: palette.ink,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accentGreen),
+            ? Center(
+                child: CircularProgressIndicator(color: palette.accentGreen),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,14 +106,14 @@ class _TadabburListPageState extends State<TadabburListPage> {
                     ),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Padding(
-                              padding: EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(24),
                               child: Text(
                                 'لا توجد تدبرات مسجلة بعد.\nاضغط على أي آية في المصحف لإضافة تدبر.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: AppColors.mutedInk,
+                                  color: palette.mutedInk,
                                   fontSize: 15,
                                   height: 1.6,
                                 ),
@@ -163,12 +164,13 @@ class _TadabburListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final surahName = getSurahNameArabic(item.surah);
     final verseLabel = convertToArabicNumber('${item.verse}');
     final ayahQcf = getVerseQCF(item.surah, item.verse, verseEndSymbol: true);
 
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -182,18 +184,18 @@ class _TadabburListCard extends StatelessWidget {
                 children: [
                   Text(
                     '$surahName • آية $verseLabel',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.accentGreen,
+                      color: palette.accentGreen,
                     ),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
                       size: 20,
-                      color: AppColors.danger,
+                      color: palette.danger,
                     ),
                     tooltip: 'حذف التدبر',
                     visualDensity: VisualDensity.compact,
@@ -212,7 +214,7 @@ class _TadabburListCard extends StatelessWidget {
                     fontFamily: qcfPageFont(pageNumber),
                     package: 'qcf_quran',
                     fontSize: 20,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.5,
                   ),
                 ),
@@ -222,9 +224,9 @@ class _TadabburListCard extends StatelessWidget {
                 item.note,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: AppColors.ink,
+                  color: palette.ink,
                   height: 1.5,
                 ),
               ),

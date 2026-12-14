@@ -17,10 +17,11 @@ class ObservationTypeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Material(
       color: selected
           ? type.swatchColor.withValues(alpha: 0.14)
-          : Colors.white,
+          : palette.cardBg,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -30,7 +31,7 @@ class ObservationTypeButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? type.swatchColor : AppColors.borderSubtle,
+              color: selected ? type.swatchColor : palette.borderSubtle,
               width: selected ? 1.8 : 1,
             ),
           ),
@@ -51,10 +52,10 @@ class ObservationTypeButton extends StatelessWidget {
                 child: Text(
                   type.labelAr,
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
+                    color: palette.ink,
                   ),
                 ),
               ),

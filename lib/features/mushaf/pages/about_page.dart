@@ -9,26 +9,27 @@ class AboutPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.paperBg,
+        backgroundColor: palette.paperBg,
         appBar: AppBar(
-          backgroundColor: AppColors.paperBg,
+          backgroundColor: palette.paperBg,
           elevation: 0,
           scrolledUnderElevation: 0,
-          iconTheme: const IconThemeData(color: AppColors.ink),
-          title: const Text(
+          iconTheme: IconThemeData(color: palette.ink),
+          title: Text(
             'عن التطبيق',
             style: TextStyle(
-              color: AppColors.ink,
+              color: palette.ink,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: const [
+          children: [
             _InfoCard(
               children: [
                 Text(
@@ -36,34 +37,34 @@ class AboutPage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
+                    color: palette.ink,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
                   'تطبيق لمراجعة حفظ القرآن الكريم وتثبيته، يتيح قراءة المصحف، وتسجيل مواضع الإحكام على مستوى الكلمة، وتدوين التدبرات، واستعراض المتشابهات، والمراجعة عبر البطاقات والإحصائيات.',
                   style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.6,
                   ),
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Icon(
                       Icons.offline_pin_outlined,
                       size: 18,
-                      color: AppColors.accentGreen,
+                      color: palette.accentGreen,
                     ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'يعمل بالكامل دون اتصال بالإنترنت، وجميع بياناتك محفوظة محلياً على جهازك.',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.accentGreen,
+                          color: palette.accentGreen,
                           height: 1.4,
                         ),
                       ),
@@ -72,25 +73,25 @@ class AboutPage extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: 20),
+            const SizedBox(height: 20),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 'المصادر وحقوق الاستخدام',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+                  color: palette.ink,
                 ),
               ),
             ),
-            SizedBox(height: 10),
-            _SourceTile(
+            const SizedBox(height: 10),
+            const _SourceTile(
               title: 'المصحف الشريف وخطوط مجمع الملك فهد',
               subtitle: 'حزمة qcf_quran — نصوص القرآن الكريم وخطوط مصحف المدينة المنورة (QCF).',
             ),
-            SizedBox(height: 10),
-            _SourceTile(
+            const SizedBox(height: 10),
+            const _SourceTile(
               title: 'بيانات المتشابهات',
               subtitle:
                   'Mutashabihat ul Quran عبر المكتبة الشاملة للقرآن الكريم (QUL) من Tarteel AI:\nqul.tarteel.ai/resources/mutashabihat/mutashabihat-ul-quran',
@@ -109,12 +110,13 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: palette.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.borderSubtle),
+        border: Border.all(color: palette.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,22 +137,23 @@ class _SourceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return _InfoCard(
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: AppColors.accentGreen,
+            color: palette.accentGreen,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           subtitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: AppColors.ink,
+            color: palette.ink,
             height: 1.5,
           ),
         ),

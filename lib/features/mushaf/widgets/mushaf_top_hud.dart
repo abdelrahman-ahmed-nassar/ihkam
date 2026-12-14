@@ -25,6 +25,7 @@ class MushafTopHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
@@ -33,10 +34,10 @@ class MushafTopHud extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              icon: const Icon(
+              icon: Icon(
                 Icons.menu,
                 size: 20,
-                color: AppColors.ink,
+                color: palette.ink,
               ),
               tooltip: 'الإعدادات',
               onPressed: onOpenSettings,
@@ -72,7 +73,7 @@ class MushafTopHud extends StatelessWidget {
               icon: Icon(
                 isBookmarked ? Icons.bookmark : Icons.bookmark_border,
                 size: 20,
-                color: isBookmarked ? AppColors.accentGreen : AppColors.ink,
+                color: isBookmarked ? palette.accentGreen : palette.ink,
               ),
               tooltip: isBookmarked ? 'إزالة العلامة' : 'إضافة علامة',
               onPressed: onToggleBookmark,
@@ -91,6 +92,7 @@ class _HudTapItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return InkWell(
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
@@ -100,9 +102,9 @@ class _HudTapItem extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: AppColors.ink,
+            color: palette.ink,
             fontWeight: FontWeight.w500,
           ),
         ),

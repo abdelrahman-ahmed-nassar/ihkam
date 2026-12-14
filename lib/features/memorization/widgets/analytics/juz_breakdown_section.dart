@@ -22,12 +22,12 @@ class JuzBreakdownSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'توزيع الأجزاء',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: AppColors.ink,
+            color: AppColors.of(context).ink,
           ),
         ),
         const SizedBox(height: 10),

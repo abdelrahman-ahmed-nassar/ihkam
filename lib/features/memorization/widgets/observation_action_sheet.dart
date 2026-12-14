@@ -19,7 +19,7 @@ Future<void> showObservationActionSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paperBg,
+    backgroundColor: AppColors.of(context).paperBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -70,6 +70,7 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final snippet = extractObservationQcfSnippet(widget.observation);
     final surahName = getSurahNameArabic(widget.observation.start.surah);
     final verseLabel =
@@ -90,17 +91,17 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
                 children: [
                   Text(
                     '$surahName • آية $verseLabel',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      color: palette.ink,
                     ),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
-                      color: AppColors.danger,
+                      color: palette.danger,
                     ),
                     tooltip: 'حذف الموضع',
                     onPressed: () async {
@@ -120,7 +121,7 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
                     fontFamily: qcfPageFont(widget.observation.pageNumber),
                     package: 'qcf_quran',
                     fontSize: 22,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.6,
                   ),
                 ),
@@ -152,7 +153,7 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
               const SizedBox(height: 12),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accentGreen,
+                  backgroundColor: palette.accentGreen,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

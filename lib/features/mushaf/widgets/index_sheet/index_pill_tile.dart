@@ -20,12 +20,13 @@ class IndexPillTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: isActive
-            ? const BorderSide(color: AppColors.accentGreen, width: 1.4)
+            ? BorderSide(color: palette.accentGreen, width: 1.4)
             : BorderSide.none,
       ),
       child: InkWell(
@@ -42,15 +43,15 @@ class IndexPillTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                    color: AppColors.ink,
+                    color: palette.ink,
                   ),
                 ),
               ),
               Text(
                 trailing,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.mutedInk,
+                  color: palette.mutedInk,
                   fontWeight: FontWeight.w500,
                 ),
               ),

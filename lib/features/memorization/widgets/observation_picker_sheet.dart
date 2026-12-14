@@ -26,7 +26,7 @@ Future<({ObservationType type, String? note})?> showObservationPickerSheet({
   return showModalBottomSheet<({ObservationType type, String? note})>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paperBg,
+    backgroundColor: AppColors.of(context).paperBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -67,6 +67,7 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
       top: false,
@@ -78,12 +79,12 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
             children: [
               const SheetHandle(),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'تسجيل موضع',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+                  color: palette.ink,
                 ),
               ),
               if (widget.snippet.isNotEmpty) ...[
@@ -97,7 +98,7 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
                     fontFamily: qcfPageFont(widget.pageNumber),
                     package: 'qcf_quran',
                     fontSize: 22,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.6,
                   ),
                 ),

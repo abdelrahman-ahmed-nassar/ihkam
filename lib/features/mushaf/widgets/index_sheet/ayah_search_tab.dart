@@ -93,19 +93,20 @@ class _AyahSearchTabState extends State<AyahSearchTab> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final trimmed = widget.query.trim();
 
     if (trimmed.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Text(
             'اكتب كلمة أو عبارة للبحث في آيات القرآن الكريم',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15,
               height: 1.6,
-              color: AppColors.mutedInk,
+              color: palette.mutedInk,
             ),
           ),
         ),
@@ -113,18 +114,18 @@ class _AyahSearchTabState extends State<AyahSearchTab> {
     }
 
     if (_isWarming) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentGreen),
+      return Center(
+        child: CircularProgressIndicator(color: palette.accentGreen),
       );
     }
 
     if (QuranSearchService.instance.isQueryTooShort(widget.query)) {
-      return const Center(
+      return Center(
         child: Text(
           'اكتب حرفين على الأقل للبحث',
           style: TextStyle(
             fontSize: 15,
-            color: AppColors.mutedInk,
+            color: palette.mutedInk,
           ),
         ),
       );
@@ -147,41 +148,41 @@ class _AyahSearchTabState extends State<AyahSearchTab> {
                   _response.totalCount > _response.results.length
                       ? 'عرض ${convertToArabicNumber('${_response.results.length}')} من ${convertToArabicNumber('${_response.totalCount}')} نتيجة'
                       : '${convertToArabicNumber('${_response.totalCount}')} نتيجة',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.mutedInk,
+                    color: palette.mutedInk,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
-        Expanded(child: _buildResultsList()),
+        Expanded(child: _buildResultsList(palette)),
       ],
     );
   }
 
-  Widget _buildResultsList() {
+  Widget _buildResultsList(AppPalette palette) {
     if (_response.results.isEmpty) {
       if (_selectedSurah != null && _response.surahCounts.isNotEmpty) {
         return Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'لا توجد نتائج في هذه السورة',
                 style: TextStyle(
                   fontSize: 15,
-                  color: AppColors.mutedInk,
+                  color: palette.mutedInk,
                 ),
               ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => _selectSurah(null),
-                child: const Text(
+                child: Text(
                   'عرض نتائج كل السور',
                   style: TextStyle(
-                    color: AppColors.accentGreen,
+                    color: palette.accentGreen,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -191,12 +192,12 @@ class _AyahSearchTabState extends State<AyahSearchTab> {
         );
       }
 
-      return const Center(
+      return Center(
         child: Text(
           'لا توجد نتائج مطابقة',
           style: TextStyle(
             fontSize: 15,
-            color: AppColors.mutedInk,
+            color: palette.mutedInk,
           ),
         ),
       );
@@ -228,12 +229,13 @@ class _SearchResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final surahName = getSurahNameArabic(result.surah);
     final ayahNum = convertToArabicNumber('${result.verse}');
     final pageNum = convertToArabicNumber('${result.page}');
 
     return Material(
-      color: Colors.white,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -242,7 +244,7 @@ class _SearchResultCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.borderSubtle),
+            border: Border.all(color: palette.borderSubtle),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,18 +253,18 @@ class _SearchResultCard extends StatelessWidget {
                 children: [
                   Text(
                     'سورة $surahName • آية $ayahNum',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.accentGreen,
+                      color: palette.accentGreen,
                     ),
                   ),
                   const Spacer(),
                   Text(
                     'ص $pageNum',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.mutedInk,
+                      color: palette.mutedInk,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -276,13 +278,13 @@ class _SearchResultCard extends StatelessWidget {
                     package: 'qcf_quran',
                     fontSize: 21,
                     height: 1.75,
-                    color: AppColors.ink,
+                    color: palette.ink,
                   ),
                   children: buildHighlightedAyahSpans(
                     surah: result.surah,
                     verse: result.verse,
                     highlightRanges: result.matchedWordRanges,
-                    highlightColor: AppColors.accentGreen.withValues(alpha: 0.2),
+                    highlightColor: palette.accentGreen.withValues(alpha: 0.2),
                   ),
                 ),
                 textAlign: TextAlign.right,

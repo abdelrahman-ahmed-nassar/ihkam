@@ -37,9 +37,10 @@ class ObservationsListTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     if (loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentGreen),
+      return Center(
+        child: CircularProgressIndicator(color: palette.accentGreen),
       );
     }
 
@@ -79,8 +80,8 @@ class ObservationsListTab extends StatelessWidget {
                           ? 'لا توجد مواضع محفوظة بعد.\nاضغط مطولاً واسحب على الكلمات لتسجيل خطأ أو ملاحظة.'
                           : 'لا توجد نتائج مطابقة للتصفية الحالية.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.mutedInk,
+                      style: TextStyle(
+                        color: palette.mutedInk,
                         fontSize: 15,
                         height: 1.6,
                       ),
@@ -122,12 +123,13 @@ class _ObservationListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final surahName = getSurahNameArabic(observation.start.surah);
     final verseLabel = convertToArabicNumber('${observation.start.verse}');
     final pageLabel = convertToArabicNumber('${observation.pageNumber}');
 
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -153,10 +155,10 @@ class _ObservationListTile extends StatelessWidget {
                           ),
                           child: Text(
                             observation.type.labelAr,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
+                              color: palette.ink,
                             ),
                           ),
                         ),
@@ -166,10 +168,10 @@ class _ObservationListTile extends StatelessWidget {
                             '$surahName • آية $verseLabel',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.ink,
+                              color: palette.ink,
                             ),
                           ),
                         ),
@@ -186,7 +188,7 @@ class _ObservationListTile extends StatelessWidget {
                           fontFamily: qcfPageFont(observation.pageNumber),
                           package: 'qcf_quran',
                           fontSize: 20,
-                          color: AppColors.ink,
+                          color: palette.ink,
                           height: 1.5,
                         ),
                       ),
@@ -196,10 +198,10 @@ class _ObservationListTile extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.notes_rounded,
                             size: 14,
-                            color: AppColors.accentGreen,
+                            color: palette.accentGreen,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -207,9 +209,9 @@ class _ObservationListTile extends StatelessWidget {
                               observation.note!,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: AppColors.ink,
+                                color: palette.ink,
                                 height: 1.35,
                               ),
                             ),
@@ -223,17 +225,17 @@ class _ObservationListTile extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 pageLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.mutedInk,
+                  color: palette.mutedInk,
                   fontWeight: FontWeight.w500,
                 ),
               ),
               IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline,
                   size: 20,
-                  color: AppColors.mutedInk,
+                  color: palette.mutedInk,
                 ),
                 tooltip: 'حذف الموضع',
                 onPressed: onDelete,

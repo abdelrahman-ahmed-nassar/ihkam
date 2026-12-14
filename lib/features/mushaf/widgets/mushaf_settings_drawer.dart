@@ -10,6 +10,7 @@ class MushafSettingsDrawer extends StatelessWidget {
   final ValueChanged<ObservationDisplayMode> onChangedDisplayMode;
   final Set<ObservationType> visibleMarkerTypes;
   final ValueChanged<ObservationType> onToggleMarkerType;
+  final VoidCallback? onOpenSettings;
   final VoidCallback onOpenReviewList;
   final VoidCallback onOpenBookmarks;
   final VoidCallback onOpenMutashabihat;
@@ -24,6 +25,7 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.onChangedDisplayMode,
     required this.visibleMarkerTypes,
     required this.onToggleMarkerType,
+    this.onOpenSettings,
     required this.onOpenReviewList,
     required this.onOpenBookmarks,
     required this.onOpenMutashabihat,
@@ -35,267 +37,214 @@ class MushafSettingsDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+
     return Drawer(
-      backgroundColor: AppColors.paperBg,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 14, 20, 10),
-                      child: Text(
-                        'الإعدادات',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                        ),
+      backgroundColor: palette.paperBg,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                    child: Text(
+                      'الإعدادات',
+
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: palette.ink,
                       ),
                     ),
-                    const Divider(color: AppColors.borderSubtle, height: 1),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
-                      child: Text(
-                        'العرض',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.mutedInk,
-                        ),
+                  ),
+                  Divider(color: palette.borderSubtle, height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
+                    child: Text(
+                      'العرض',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: palette.mutedInk,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.highlight_outlined,
+                              color: palette.ink,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'علامات الإحكام',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: palette.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        _buildDisplayModeSelector(palette),
+                      ],
+                    ),
+                  ),
+                  if (displayMode != ObservationDisplayMode.off)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Row(
                         children: [
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.highlight_outlined,
-                                color: AppColors.ink,
-                                size: 20,
-                              ),
-                              SizedBox(width: 10),
-                              Text(
-                                'علامات الإحكام',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.ink,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          _buildDisplayModeSelector(),
+                          for (var i = 0;
+                              i < ObservationType.values.length;
+                              i++) ...[
+                            if (i > 0) const SizedBox(width: 6),
+                            _buildTypeFilterChip(
+                              palette,
+                              ObservationType.values[i],
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    if (displayMode != ObservationDisplayMode.off)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                        child: Row(
-                          children: [
-                            for (var i = 0;
-                                i < ObservationType.values.length;
-                                i++) ...[
-                              if (i > 0) const SizedBox(width: 6),
-                              _buildTypeFilterChip(ObservationType.values[i]),
-                            ],
-                          ],
-                        ),
-                      ),
-                    const Divider(color: AppColors.borderSubtle, height: 8),
-                    ListTile(
-                      minTileHeight: 38,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(
-                        Icons.bookmarks_outlined,
-                        color: AppColors.ink,
-                      ),
-                      title: const Text(
-                        'مواضع الإحكام',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_left,
-                        color: AppColors.mutedInk,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenReviewList();
-                      },
-                    ),
-                    ListTile(
-                      minTileHeight: 38,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(
-                        Icons.bookmark_outline,
-                        color: AppColors.ink,
-                      ),
-                      title: const Text(
-                        'العلامات المرجعية',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_left,
-                        color: AppColors.mutedInk,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenBookmarks();
-                      },
-                    ),
-                    ListTile(
-                      minTileHeight: 38,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(
-                        Icons.compare_arrows_outlined,
-                        color: AppColors.ink,
-                      ),
-                      title: const Text(
-                        'المتشابهات',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_left,
-                        color: AppColors.mutedInk,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenMutashabihat();
-                      },
-                    ),
-                    ListTile(
-                      minTileHeight: 38,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(
-                        Icons.lightbulb_outline,
-                        color: AppColors.ink,
-                      ),
-                      title: const Text(
-                        'التدبر',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_left,
-                        color: AppColors.mutedInk,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenTadabbur();
-                      },
-                    ),
-                    ListTile(
-                      minTileHeight: 38,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(
-                        Icons.bar_chart_rounded,
-                        color: AppColors.ink,
-                      ),
-                      title: const Text(
-                        'الإحصائيات والتحليلات',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_left,
-                        color: AppColors.mutedInk,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenAnalytics();
-                      },
-                    ),
-                    ListTile(
-                      minTileHeight: 38,
-                      visualDensity: VisualDensity.compact,
-                      leading: const Icon(
-                        Icons.style_outlined,
-                        color: AppColors.ink,
-                      ),
-                      title: const Text(
-                        'بطاقات المراجعة',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_left,
-                        color: AppColors.mutedInk,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenFlashcards();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(color: AppColors.borderSubtle, height: 1),
-              ListTile(
-                visualDensity: VisualDensity.compact,
-                leading: const Icon(
-                  Icons.info_outline,
-                  color: AppColors.ink,
-                ),
-                title: const Text(
-                  'عن التطبيق',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ink,
+                  Divider(color: palette.borderSubtle, height: 8),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.bookmarks_outlined,
+                    title: 'مواضع الإحكام',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenReviewList();
+                    },
                   ),
-                ),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: AppColors.mutedInk,
-                ),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.bookmark_outline,
+                    title: 'العلامات المرجعية',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenBookmarks();
+                    },
+                  ),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.compare_arrows_outlined,
+                    title: 'المتشابهات',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenMutashabihat();
+                    },
+                  ),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.lightbulb_outline,
+                    title: 'التدبر',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenTadabbur();
+                    },
+                  ),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.bar_chart_rounded,
+                    title: 'الإحصائيات والتحليلات',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenAnalytics();
+                    },
+                  ),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.style_outlined,
+                    title: 'بطاقات المراجعة',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenFlashcards();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            Divider(color: palette.borderSubtle, height: 1),
+            if (onOpenSettings != null)
+              _buildNavTile(
+                palette: palette,
+                icon: Icons.settings_outlined,
+                title: 'إعدادات التطبيق',
                 onTap: () {
                   Navigator.of(context).pop();
-                  onOpenAbout();
+                  onOpenSettings!();
                 },
               ),
-            ],
-          ),
+            _buildNavTile(
+              palette: palette,
+              icon: Icons.info_outline,
+              title: 'عن التطبيق',
+              onTap: () {
+                Navigator.of(context).pop();
+                onOpenAbout();
+              },
+            ),
+          ],
         ),
+      ),
     );
   }
 
-  Widget _buildDisplayModeSelector() {
+  Widget _buildNavTile({
+    required AppPalette palette,
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        child: Row(
+          children: [
+            Icon(icon, color: palette.ink, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.ink,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_left,
+              color: palette.mutedInk,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDisplayModeSelector(AppPalette palette) {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: palette.cardBg,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSubtle),
+        border: Border.all(color: palette.borderSubtle),
       ),
       child: Row(
         children: [
@@ -308,7 +257,7 @@ class MushafSettingsDrawer extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(
                     color: displayMode == mode
-                        ? AppColors.accentGreen
+                        ? palette.accentGreen
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(7),
                   ),
@@ -321,7 +270,7 @@ class MushafSettingsDrawer extends StatelessWidget {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color:
-                          displayMode == mode ? Colors.white : AppColors.ink,
+                          displayMode == mode ? Colors.white : palette.ink,
                     ),
                   ),
                 ),
@@ -332,7 +281,7 @@ class MushafSettingsDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildTypeFilterChip(ObservationType type) {
+  Widget _buildTypeFilterChip(AppPalette palette, ObservationType type) {
     final selected = visibleMarkerTypes.contains(type);
     return FilterChip(
       label: Text(
@@ -340,19 +289,19 @@ class MushafSettingsDrawer extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? Colors.white : AppColors.ink,
+          color: selected ? Colors.white : palette.ink,
         ),
       ),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
       selected: selected,
       selectedColor: type.swatchColor,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: palette.cardBg,
       showCheckmark: false,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.compact,
       side: BorderSide(
-        color: selected ? type.swatchColor : AppColors.borderSubtle,
+        color: selected ? type.swatchColor : palette.borderSubtle,
       ),
       onSelected: (_) => onToggleMarkerType(type),
     );

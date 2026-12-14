@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/quran/quran_metadata.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/update/app_update_checker.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/pages/analytics_page.dart';
@@ -18,6 +19,7 @@ import '../widgets/mushaf_top_hud.dart';
 import 'about_page.dart';
 import 'bookmarks_page.dart';
 import 'mutashabihat_list_page.dart';
+import 'settings_page.dart';
 import 'tadabbur_list_page.dart';
 
 class QuranPage extends StatefulWidget {
@@ -215,6 +217,9 @@ class _QuranPageState extends State<QuranPage> {
       Navigator.of(context)
           .push<void>(MaterialPageRoute(builder: (_) => const AboutPage()));
 
+  Future<void> _openSettings() => Navigator.of(context)
+      .push<void>(MaterialPageRoute(builder: (_) => const SettingsPage()));
+
   Future<void> _openIndex(int initialTabIndex) async {
     final meta = _currentMeta();
     final targetPage = await showModalBottomSheet<int>(
@@ -242,19 +247,21 @@ class _QuranPageState extends State<QuranPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final meta = _currentMeta();
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
         return Scaffold(
           key: _scaffoldKey,
-          backgroundColor: Colors.white,
+          backgroundColor: palette.paperBg,
           drawerEdgeDragWidth: 0,
           drawer: MushafSettingsDrawer(
             displayMode: _controller.displayMode,
             onChangedDisplayMode: _controller.setDisplayMode,
             visibleMarkerTypes: _controller.visibleMarkerTypes,
             onToggleMarkerType: _controller.toggleMarkerType,
+            onOpenSettings: _openSettings,
             onOpenReviewList: _openObservations,
             onOpenBookmarks: _openBookmarks,
             onOpenMutashabihat: _openMutashabihat,
@@ -305,11 +312,16 @@ class _QuranPageState extends State<QuranPage> {
                           },
                           itemBuilder: (context, index) {
                             final page = index + 1;
+                            final qcfTheme = _buildQcfTheme(
+                              context: context,
+                              palette: palette,
+                              verseHeight: verseHeight,
+                            );
                             return MushafPage(
                               pageNumber: page,
                               sp: 1.sp,
                               h: 1.h,
-                              theme: QcfThemeData(verseHeight: verseHeight),
+                              theme: qcfTheme,
                               observations: _controller.observationsForPage(
                                 page,
                               ),
@@ -345,6 +357,83 @@ class _QuranPageState extends State<QuranPage> {
           ),
         );
       },
+    );
+  }
+
+  QcfThemeData _buildQcfTheme({
+    required BuildContext context,
+    required AppPalette palette,
+    required double verseHeight,
+  }) {
+    final frameFilter = palette.headerFrameFilter;
+    return QcfThemeData(
+      verseHeight: verseHeight,
+      verseTextColor: palette.verseTextColor,
+      verseNumberColor: palette.verseNumberColor,
+      basmalaColor: palette.verseTextColor,
+      headerTextColor: palette.ink,
+      pageBackgroundColor: palette.paperBg,
+      customHeaderBuilder: frameFilter == null
+          ? null
+          : (surahNumber) => _ThemedSurahHeader(
+                surahNumber: surahNumber,
+                frameFilter: frameFilter,
+                textColor: palette.ink,
+              ),
+    );
+  }
+}
+
+class _ThemedSurahHeader extends StatelessWidget {
+  final int surahNumber;
+  final ColorFilter frameFilter;
+  final Color textColor;
+
+  const _ThemedSurahHeader({
+    required this.surahNumber,
+    required this.frameFilter,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPortrait =
+        MediaQuery.of(context).orientation == Orientation.portrait;
+    final isLarge = getScreenType(context) == ScreenType.large;
+    final screenWidth = MediaQuery.of(context).size.width;
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          ColorFiltered(
+            colorFilter: frameFilter,
+            child: Image(
+              image: const AssetImage(
+                'assets/mainframe.png',
+                package: 'qcf_quran',
+              ),
+              width: isPortrait
+                  ? (isLarge ? 250.0 : 372.0)
+                  : screenWidth * 0.8,
+            ),
+          ),
+          RichText(
+            textAlign: TextAlign.center,
+            text: TextSpan(
+              text: 'surah${surahNumber.toString().padLeft(3, '0')}',
+              style: TextStyle(
+                fontFamily: SurahFontHelper.fontFamily,
+                package: 'qcf_quran',
+                fontSize: isPortrait
+                    ? (isLarge ? 16.0 : 29.0)
+                    : screenWidth * 0.05,
+                color: textColor,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

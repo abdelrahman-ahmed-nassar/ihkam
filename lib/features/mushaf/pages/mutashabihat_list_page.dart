@@ -77,7 +77,7 @@ class _MutashabihatListPageState extends State<MutashabihatListPage> {
         await showModalBottomSheet<({int pageNumber, int surah, int verse})>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paperBg,
+      backgroundColor: AppColors.of(context).paperBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -117,26 +117,27 @@ class _MutashabihatListPageState extends State<MutashabihatListPage> {
       return aFirst.ranges.first.start.compareTo(bFirst.ranges.first.start);
     });
 
+    final palette = AppColors.of(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.paperBg,
+        backgroundColor: palette.paperBg,
         appBar: AppBar(
-          backgroundColor: AppColors.paperBg,
+          backgroundColor: palette.paperBg,
           elevation: 0,
           scrolledUnderElevation: 0,
-          iconTheme: const IconThemeData(color: AppColors.ink),
-          title: const Text(
+          iconTheme: IconThemeData(color: palette.ink),
+          title: Text(
             'المتشابهات',
             style: TextStyle(
-              color: AppColors.ink,
+              color: palette.ink,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accentGreen),
+            ? Center(
+                child: CircularProgressIndicator(color: palette.accentGreen),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,17 +180,17 @@ class _MutashabihatListPageState extends State<MutashabihatListPage> {
                                     : FontWeight.w500,
                                 color: _sort == sortOption
                                     ? Colors.white
-                                    : AppColors.ink,
+                                    : palette.ink,
                               ),
                             ),
                             selected: _sort == sortOption,
-                            selectedColor: AppColors.accentGreen,
-                            backgroundColor: AppColors.cardBg,
+                            selectedColor: palette.accentGreen,
+                            backgroundColor: palette.cardBg,
                             showCheckmark: false,
                             side: BorderSide(
                               color: _sort == sortOption
-                                  ? AppColors.accentGreen
-                                  : AppColors.borderSubtle,
+                                  ? palette.accentGreen
+                                  : palette.borderSubtle,
                             ),
                             onSelected: (_) =>
                                 setState(() => _sort = sortOption),
@@ -202,14 +203,14 @@ class _MutashabihatListPageState extends State<MutashabihatListPage> {
                   ),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Padding(
-                              padding: EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(24),
                               child: Text(
                                 'لا توجد متشابهات مطابقة.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: AppColors.mutedInk,
+                                  color: palette.mutedInk,
                                   fontSize: 15,
                                   height: 1.6,
                                 ),
@@ -248,13 +249,14 @@ class _MutashabihatPhraseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final sourcePage = getPageNumber(phrase.sourceSurah, phrase.sourceVerse);
     final ayahCountLabel = convertToArabicNumber('${phrase.ayahCount}');
     final surahCountLabel = convertToArabicNumber('${phrase.surahCount}');
     final phraseQcf = _extractPhraseQcf(phrase);
 
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -285,10 +287,10 @@ class _MutashabihatPhraseCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  const Icon(
+                  Icon(
                     Icons.chevron_left,
                     size: 18,
-                    color: AppColors.mutedInk,
+                    color: palette.mutedInk,
                   ),
                 ],
               ),
@@ -301,7 +303,7 @@ class _MutashabihatPhraseCard extends StatelessWidget {
                     fontFamily: qcfPageFont(sourcePage),
                     package: 'qcf_quran',
                     fontSize: 21,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.5,
                   ),
                 ),
@@ -321,6 +323,7 @@ class _PhraseOccurrencesSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final highlightColor = ObservationType.mutashabihat.markerColor;
     final ayahCountLabel = convertToArabicNumber('${phrase.ayahCount}');
     final surahCountLabel = convertToArabicNumber('${phrase.surahCount}');
@@ -362,7 +365,7 @@ class _PhraseOccurrencesSheet extends StatelessWidget {
                           fontFamily: qcfPageFont(sourcePage),
                           package: 'qcf_quran',
                           fontSize: 21,
-                          color: AppColors.ink,
+                          color: palette.ink,
                           height: 1.5,
                         ),
                       ),
@@ -371,7 +374,7 @@ class _PhraseOccurrencesSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const Divider(color: AppColors.borderSubtle, height: 1),
+              Divider(color: palette.borderSubtle, height: 1),
               Expanded(
                 child: ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -384,7 +387,7 @@ class _PhraseOccurrencesSheet extends StatelessWidget {
                     final verseLabel = convertToArabicNumber('${match.verse}');
 
                     return Material(
-                      color: AppColors.cardBg,
+                      color: palette.cardBg,
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
@@ -402,17 +405,17 @@ class _PhraseOccurrencesSheet extends StatelessWidget {
                                 children: [
                                   Text(
                                     '$surahName • آية $verseLabel',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.accentGreen,
+                                      color: palette.accentGreen,
                                     ),
                                   ),
                                   const Spacer(),
-                                  const Icon(
+                                  Icon(
                                     Icons.chevron_left,
                                     size: 18,
-                                    color: AppColors.mutedInk,
+                                    color: palette.mutedInk,
                                   ),
                                 ],
                               ),
@@ -431,7 +434,7 @@ class _PhraseOccurrencesSheet extends StatelessWidget {
                                   fontFamily: qcfPageFont(matchPage),
                                   package: 'qcf_quran',
                                   fontSize: 20,
-                                  color: AppColors.ink,
+                                  color: palette.ink,
                                   height: 1.5,
                                 ),
                               ),

@@ -58,10 +58,11 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Container(
-      decoration: const BoxDecoration(
-          color: AppColors.paperBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+          color: palette.paperBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           top: false,
@@ -70,20 +71,20 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
               const SizedBox(height: 10),
               const SheetHandle(),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'الفهرس',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.ink,
+                  color: palette.ink,
                 ),
               ),
               const SizedBox(height: 12),
               TabBar(
                 controller: _tabController,
                 indicatorSize: TabBarIndicatorSize.tab,
-                labelColor: AppColors.ink,
-                unselectedLabelColor: AppColors.mutedInk,
+                labelColor: palette.ink,
+                unselectedLabelColor: palette.mutedInk,
                 labelStyle: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -92,13 +93,14 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
-                indicator: const UnderlineTabIndicator(
+                indicator: UnderlineTabIndicator(
                   borderSide:
-                      BorderSide(color: AppColors.accentGreen, width: 3.5),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(3)),
-                  insets: EdgeInsets.symmetric(horizontal: 24),
+                      BorderSide(color: palette.accentGreen, width: 3.5),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(3)),
+                  insets: const EdgeInsets.symmetric(horizontal: 24),
                 ),
-                dividerColor: AppColors.borderSubtle,
+                dividerColor: palette.borderSubtle,
                 tabs: const [
                   Tab(text: 'السورة'),
                   Tab(text: 'الجزء'),

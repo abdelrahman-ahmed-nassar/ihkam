@@ -92,9 +92,10 @@ class _AyahTadabburTabState extends State<AyahTadabburTab> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentGreen),
+      return Center(
+        child: CircularProgressIndicator(color: palette.accentGreen),
       );
     }
 
@@ -113,25 +114,25 @@ class _AyahTadabburTabState extends State<AyahTadabburTab> {
                 setState(() => _savedFeedback = false);
               }
             },
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: AppColors.ink,
+              color: palette.ink,
               height: 1.6,
             ),
             decoration: InputDecoration(
               hintText: 'اكتب تدبراتك وخواطرك حول هذه الآية...',
               hintStyle:
-                  const TextStyle(fontSize: 14, color: AppColors.mutedInk),
+                  TextStyle(fontSize: 14, color: palette.mutedInk),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: palette.cardBg,
               contentPadding: const EdgeInsets.all(12),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.borderSubtle),
+                borderSide: BorderSide(color: palette.borderSubtle),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.accentGreen),
+                borderSide: BorderSide(color: palette.accentGreen),
               ),
             ),
           ),
@@ -141,7 +142,7 @@ class _AyahTadabburTabState extends State<AyahTadabburTab> {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.accentGreen,
+                    backgroundColor: palette.accentGreen,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -153,9 +154,9 @@ class _AyahTadabburTabState extends State<AyahTadabburTab> {
               if (_hasSavedNote) ...[
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
-                    color: AppColors.danger,
+                    color: palette.danger,
                   ),
                   tooltip: 'حذف التدبر',
                   onPressed: _saving ? null : _delete,
@@ -165,21 +166,21 @@ class _AyahTadabburTabState extends State<AyahTadabburTab> {
           ),
           if (_savedFeedback) ...[
             const SizedBox(height: 8),
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   Icons.check_circle_outline,
                   size: 16,
-                  color: AppColors.accentGreen,
+                  color: palette.accentGreen,
                 ),
-                SizedBox(width: 4),
+                const SizedBox(width: 4),
                 Text(
                   'تم الحفظ',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.accentGreen,
+                    color: palette.accentGreen,
                   ),
                 ),
               ],

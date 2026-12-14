@@ -89,10 +89,10 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
                 child: Center(
                   child: Text(
                     '${convertToArabicNumber('${_index + 1}')} / ${convertToArabicNumber('${_deck.length}')}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.accentGreen,
+                      color: AppColors.of(context).accentGreen,
                     ),
                   ),
                 ),
@@ -100,8 +100,10 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
           ],
         ),
         body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accentGreen),
+            ? Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.of(context).accentGreen,
+                ),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,25 +134,26 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   }
 
   Widget _buildDeckBody() {
+    final palette = AppColors.of(context);
     if (_allObservations.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'لا توجد مواضع إحكام مسجلة بعد.\nسجّل مواضع الإحكام على المصحف لبدء البطاقات.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.mutedInk, fontSize: 15, height: 1.6),
+          style: TextStyle(color: palette.mutedInk, fontSize: 15, height: 1.6),
         ),
       );
     }
 
     if (_deck.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'لا توجد بطاقات مطابقة للتصفية الحالية',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: AppColors.mutedInk,
+            color: palette.mutedInk,
           ),
         ),
       );
@@ -174,8 +177,8 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             Expanded(
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.ink,
-                  side: const BorderSide(color: AppColors.borderSubtle),
+                  foregroundColor: palette.ink,
+                  side: BorderSide(color: palette.borderSubtle),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -193,7 +196,7 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
               flex: 2,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accentGreen,
+                  backgroundColor: palette.accentGreen,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -213,8 +216,8 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             Expanded(
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.ink,
-                  side: const BorderSide(color: AppColors.borderSubtle),
+                  foregroundColor: palette.ink,
+                  side: BorderSide(color: palette.borderSubtle),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

@@ -13,10 +13,11 @@ class OverviewSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: palette.cardBg,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -60,10 +61,10 @@ class OverviewSection extends StatelessWidget {
                   const SizedBox(width: 5),
                   Text(
                     '${type.labelAr}: ${convertToArabicNumber('$count')}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
+                      color: palette.ink,
                     ),
                   ),
                 ],
@@ -84,23 +85,24 @@ class _KpiTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Expanded(
       child: Column(
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+              color: palette.ink,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: AppColors.mutedInk,
+              color: palette.mutedInk,
             ),
           ),
         ],

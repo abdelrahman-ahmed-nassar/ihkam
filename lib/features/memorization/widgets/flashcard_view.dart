@@ -23,11 +23,12 @@ class FlashcardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final surahName = getSurahNameArabic(observation.start.surah);
     final verseLabel = convertToArabicNumber('${observation.start.verse}');
 
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
@@ -36,7 +37,7 @@ class FlashcardView extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.borderSubtle),
+            border: Border.all(color: palette.borderSubtle),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -54,10 +55,10 @@ class FlashcardView extends StatelessWidget {
                     ),
                     child: Text(
                       observation.type.labelAr,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.ink,
+                        color: palette.ink,
                       ),
                     ),
                   ),
@@ -67,10 +68,10 @@ class FlashcardView extends StatelessWidget {
                       '$surahName • آية $verseLabel',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.ink,
+                        color: palette.ink,
                       ),
                     ),
                   ),
@@ -88,7 +89,7 @@ class FlashcardView extends StatelessWidget {
                       ),
                       textAlign: TextAlign.center,
                       textDirection: TextDirection.rtl,
-                      style: const TextStyle(color: AppColors.ink),
+                      style: TextStyle(color: palette.ink),
                     ),
                   ),
                 ),
@@ -96,22 +97,22 @@ class FlashcardView extends StatelessWidget {
               if (revealed) ...[
                 if (observation.note != null &&
                     observation.note!.isNotEmpty) ...[
-                  const Divider(color: AppColors.borderSubtle, height: 20),
+                  Divider(color: palette.borderSubtle, height: 20),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.notes_rounded,
                         size: 16,
-                        color: AppColors.accentGreen,
+                        color: palette.accentGreen,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           observation.note!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: AppColors.ink,
+                            color: palette.ink,
                             height: 1.4,
                           ),
                         ),
@@ -124,15 +125,15 @@ class FlashcardView extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton.icon(
                     onPressed: onOpenInMushaf,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.menu_book_outlined,
                       size: 18,
-                      color: AppColors.accentGreen,
+                      color: palette.accentGreen,
                     ),
                     label: Text(
                       'فتح صفحة ${convertToArabicNumber('${observation.pageNumber}')}',
-                      style: const TextStyle(
-                        color: AppColors.accentGreen,
+                      style: TextStyle(
+                        color: palette.accentGreen,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -140,10 +141,10 @@ class FlashcardView extends StatelessWidget {
                 ),
               ] else ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'اضغط على البطاقة لإظهار الإجابة',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: AppColors.mutedInk),
+                  style: TextStyle(fontSize: 13, color: palette.mutedInk),
                 ),
               ],
             ],

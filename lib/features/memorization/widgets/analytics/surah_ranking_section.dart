@@ -46,10 +46,11 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
     ];
     if (!mounted) return;
 
+    final palette = AppColors.of(context);
     final selectedPage = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paperBg,
+      backgroundColor: palette.paperBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -62,10 +63,10 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
               const SizedBox(height: 12),
               Text(
                 getSurahNameArabic(surahId),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+                  color: palette.ink,
                 ),
               ),
               const SizedBox(height: 10),
@@ -79,7 +80,7 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
                     final obs = items[index];
                     final snippet = snippets[index];
                     return Material(
-                      color: AppColors.cardBg,
+                      color: palette.cardBg,
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
@@ -94,10 +95,10 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
                                   children: [
                                     Text(
                                       '${obs.type.labelAr} • آية ${convertToArabicNumber('${obs.start.verse}')}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.ink,
+                                        color: palette.ink,
                                       ),
                                     ),
                                     if (snippet.isNotEmpty) ...[
@@ -112,7 +113,7 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
                                               qcfPageFont(obs.pageNumber),
                                           package: 'qcf_quran',
                                           fontSize: 19,
-                                          color: AppColors.ink,
+                                          color: palette.ink,
                                           height: 1.5,
                                         ),
                                       ),
@@ -124,9 +125,9 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
                                         obs.note!,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: AppColors.mutedInk,
+                                          color: palette.mutedInk,
                                         ),
                                       ),
                                     ],
@@ -135,9 +136,9 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
                               ),
                               Text(
                                 convertToArabicNumber('${obs.pageNumber}'),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.mutedInk,
+                                  color: palette.mutedInk,
                                 ),
                               ),
                             ],
@@ -162,18 +163,19 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
   Widget build(BuildContext context) {
     if (widget.surahs.isEmpty) return const SizedBox.shrink();
     final sorted = _sorted();
+    final palette = AppColors.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               'ترتيب السور',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: AppColors.ink,
+                color: palette.ink,
               ),
             ),
             const Spacer(),
@@ -181,9 +183,9 @@ class _SurahRankingSectionState extends State<SurahRankingSection> {
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                selectedBackgroundColor: AppColors.accentGreen,
+                selectedBackgroundColor: palette.accentGreen,
                 selectedForegroundColor: Colors.white,
-                foregroundColor: AppColors.ink,
+                foregroundColor: palette.ink,
                 textStyle: const TextStyle(fontSize: 12),
               ),
               segments: const [

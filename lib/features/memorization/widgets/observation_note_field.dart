@@ -9,26 +9,27 @@ class ObservationNoteField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return TextField(
       controller: controller,
       maxLines: 2,
       minLines: 1,
       textInputAction: TextInputAction.done,
-      style: const TextStyle(fontSize: 14, color: AppColors.ink),
+      style: TextStyle(fontSize: 14, color: palette.ink),
       decoration: InputDecoration(
         hintText: 'أضف ملاحظة (اختياري)...',
-        hintStyle: const TextStyle(fontSize: 14, color: AppColors.mutedInk),
+        hintStyle: TextStyle(fontSize: 14, color: palette.mutedInk),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: palette.cardBg,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.borderSubtle),
+          borderSide: BorderSide(color: palette.borderSubtle),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.accentGreen),
+          borderSide: BorderSide(color: palette.accentGreen),
         ),
       ),
     );

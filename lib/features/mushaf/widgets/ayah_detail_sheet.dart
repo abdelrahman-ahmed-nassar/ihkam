@@ -33,7 +33,7 @@ Future<({int pageNumber, int surah, int verse})?> showAyahDetailSheet({
   return showModalBottomSheet<({int pageNumber, int surah, int verse})>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paperBg,
+    backgroundColor: AppColors.of(context).paperBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -75,6 +75,7 @@ class _AyahDetailContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final surahName = getSurahNameArabic(surah);
     final verseLabel = convertToArabicNumber('$verse');
     final ayahQcf =
@@ -111,10 +112,10 @@ class _AyahDetailContent extends StatelessWidget {
                     children: [
                       Text(
                         '$surahName • آية $verseLabel',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
+                          color: palette.ink,
                         ),
                       ),
                       if (ayahQcf.isNotEmpty) ...[
@@ -128,7 +129,7 @@ class _AyahDetailContent extends StatelessWidget {
                             fontFamily: qcfPageFont(pageNumber),
                             package: 'qcf_quran',
                             fontSize: 20,
-                            color: AppColors.ink,
+                            color: palette.ink,
                             height: 1.5,
                           ),
                         ),
@@ -137,23 +138,23 @@ class _AyahDetailContent extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const TabBar(
+                TabBar(
                   isScrollable: true,
                   tabAlignment: TabAlignment.center,
-                  labelPadding: EdgeInsets.symmetric(horizontal: 12),
-                  labelColor: AppColors.accentGreen,
-                  unselectedLabelColor: AppColors.mutedInk,
-                  indicatorColor: AppColors.accentGreen,
-                  dividerColor: AppColors.borderSubtle,
-                  labelStyle: TextStyle(
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  labelColor: palette.accentGreen,
+                  unselectedLabelColor: palette.mutedInk,
+                  indicatorColor: palette.accentGreen,
+                  dividerColor: palette.borderSubtle,
+                  labelStyle: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
-                  unselectedLabelStyle: TextStyle(
+                  unselectedLabelStyle: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
-                  tabs: [
+                  tabs: const [
                     Tab(text: 'مواضع الإحكام'),
                     Tab(text: 'التفسير'),
                     Tab(text: 'المتشابهات'),
@@ -224,14 +225,14 @@ class _AyahObservationsTab extends StatelessWidget {
             .toList();
 
         if (ayahObservations.isEmpty) {
-          return const Center(
+          return Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Text(
                 'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط مطولاً واسحب على الكلمات لتسجيل موضع.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: AppColors.mutedInk,
+                  color: AppColors.of(context).mutedInk,
                   fontSize: 14,
                   height: 1.6,
                 ),
@@ -273,11 +274,12 @@ class _AyahObservationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final snippet = extractObservationQcfSnippet(observation);
     final note = observation.note?.trim();
 
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -308,10 +310,10 @@ class _AyahObservationCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  const Icon(
+                  Icon(
                     Icons.edit_outlined,
                     size: 18,
-                    color: AppColors.mutedInk,
+                    color: palette.mutedInk,
                   ),
                 ],
               ),
@@ -326,7 +328,7 @@ class _AyahObservationCard extends StatelessWidget {
                     fontFamily: qcfPageFont(observation.pageNumber),
                     package: 'qcf_quran',
                     fontSize: 20,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.5,
                   ),
                 ),
@@ -335,9 +337,9 @@ class _AyahObservationCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   note,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.mutedInk,
+                    color: palette.mutedInk,
                     height: 1.4,
                   ),
                 ),
@@ -361,26 +363,27 @@ class _ComingSoonTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 36, color: AppColors.mutedInk),
+          Icon(icon, size: 36, color: palette.mutedInk),
           const SizedBox(height: 10),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+              color: palette.ink,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'قريباً',
             style: TextStyle(
               fontSize: 14,
-              color: AppColors.mutedInk,
+              color: palette.mutedInk,
             ),
           ),
         ],

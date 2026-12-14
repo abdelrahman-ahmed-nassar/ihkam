@@ -55,24 +55,25 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     final summary = _summary;
+    final palette = AppColors.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('الإحصائيات والتحليلات'),
       ),
       body: _loading && summary == null
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.accentGreen),
+          ? Center(
+              child: CircularProgressIndicator(color: palette.accentGreen),
             )
           : summary == null || summary.byType.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
                     child: Text(
                       'لا توجد مواضع إحكام مسجلة بعد.\nسجّل مواضع الإحكام على المصحف لعرض التحليلات.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: AppColors.mutedInk,
+                        color: palette.mutedInk,
                         fontSize: 15,
                         height: 1.6,
                       ),

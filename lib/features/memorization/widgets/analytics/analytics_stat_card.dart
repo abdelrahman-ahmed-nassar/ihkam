@@ -23,10 +23,11 @@ class AnalyticsStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: AppColors.cardBg,
+        color: palette.cardBg,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -41,10 +42,10 @@ class AnalyticsStatCard extends StatelessWidget {
                     if (subtitle != null) ...[
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
+                          color: palette.ink,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -53,9 +54,9 @@ class AnalyticsStatCard extends StatelessWidget {
                           subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.mutedInk,
+                            color: palette.mutedInk,
                           ),
                         ),
                       ),
@@ -65,19 +66,19 @@ class AnalyticsStatCard extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.ink,
+                            color: palette.ink,
                           ),
                         ),
                       ),
                     Text(
                       metricLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.accentGreen,
+                        color: palette.accentGreen,
                       ),
                     ),
                   ],

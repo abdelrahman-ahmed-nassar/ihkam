@@ -61,36 +61,37 @@ class _BookmarksPageState extends State<BookmarksPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: AppColors.paperBg,
+        backgroundColor: palette.paperBg,
         appBar: AppBar(
-          backgroundColor: AppColors.paperBg,
+          backgroundColor: palette.paperBg,
           elevation: 0,
           scrolledUnderElevation: 0,
-          iconTheme: const IconThemeData(color: AppColors.ink),
-          title: const Text(
+          iconTheme: IconThemeData(color: palette.ink),
+          title: Text(
             'العلامات المرجعية',
             style: TextStyle(
-              color: AppColors.ink,
+              color: palette.ink,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accentGreen),
+            ? Center(
+                child: CircularProgressIndicator(color: palette.accentGreen),
               )
             : _bookmarks.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
                         'لا توجد علامات مرجعية بعد.\nاضغط على أيقونة العلامة أعلى الصفحة لحفظ موضع القراءة.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: AppColors.mutedInk,
+                          color: palette.mutedInk,
                           fontSize: 15,
                           height: 1.6,
                         ),
@@ -110,7 +111,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                       final juzAr = convertToArabicNumber('${meta.juzId}');
 
                       return Material(
-                        color: AppColors.cardBg,
+                        color: palette.cardBg,
                         borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
@@ -119,7 +120,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                           child: Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.borderSubtle),
+                              border: Border.all(color: palette.borderSubtle),
                             ),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -127,9 +128,9 @@ class _BookmarksPageState extends State<BookmarksPage> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.bookmark,
-                                  color: AppColors.accentGreen,
+                                  color: palette.accentGreen,
                                   size: 24,
                                 ),
                                 const SizedBox(width: 12),
@@ -143,8 +144,8 @@ class _BookmarksPageState extends State<BookmarksPage> {
                                                 bookmark.label!.isNotEmpty
                                             ? bookmark.label!
                                             : 'سورة $surahName',
-                                        style: const TextStyle(
-                                          color: AppColors.ink,
+                                        style: TextStyle(
+                                          color: palette.ink,
                                           fontSize: 16,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -155,8 +156,8 @@ class _BookmarksPageState extends State<BookmarksPage> {
                                                 bookmark.label!.isNotEmpty
                                             ? 'سورة $surahName • صفحة $pageAr • الجزء $juzAr'
                                             : 'صفحة $pageAr • الجزء $juzAr',
-                                        style: const TextStyle(
-                                          color: AppColors.mutedInk,
+                                        style: TextStyle(
+                                          color: palette.mutedInk,
                                           fontSize: 13,
                                         ),
                                       ),
@@ -166,20 +167,20 @@ class _BookmarksPageState extends State<BookmarksPage> {
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
                                   tooltip: 'تعديل التسمية',
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.edit_outlined,
                                     size: 19,
-                                    color: AppColors.mutedInk,
+                                    color: palette.mutedInk,
                                   ),
                                   onPressed: () => _editLabel(bookmark),
                                 ),
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
                                   tooltip: 'حذف العلامة',
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
                                     size: 20,
-                                    color: AppColors.mutedInk,
+                                    color: palette.mutedInk,
                                   ),
                                   onPressed: () => _deleteBookmark(bookmark),
                                 ),
@@ -226,14 +227,15 @@ class _EditBookmarkLabelDialogState extends State<_EditBookmarkLabelDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AlertDialog(
-        backgroundColor: AppColors.paperBg,
+        backgroundColor: palette.paperBg,
         title: Text(
           'تسمية العلامة (صفحة ${convertToArabicNumber('${widget.pageNumber}')})',
-          style: const TextStyle(
-            color: AppColors.ink,
+          style: TextStyle(
+            color: palette.ink,
             fontSize: 17,
             fontWeight: FontWeight.w700,
           ),
@@ -242,26 +244,26 @@ class _EditBookmarkLabelDialogState extends State<_EditBookmarkLabelDialog> {
           controller: _controller,
           autofocus: true,
           maxLength: 60,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'مثال: ورد الفجر، موضع التوقف...',
-            hintStyle: TextStyle(color: AppColors.mutedInk),
-            border: OutlineInputBorder(),
+            hintStyle: TextStyle(color: palette.mutedInk),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
+            child: Text(
               'إلغاء',
-              style: TextStyle(color: AppColors.mutedInk),
+              style: TextStyle(color: palette.mutedInk),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(_controller.text),
-            child: const Text(
+            child: Text(
               'حفظ',
               style: TextStyle(
-                color: AppColors.accentGreen,
+                color: palette.accentGreen,
                 fontWeight: FontWeight.w700,
               ),
             ),

@@ -24,6 +24,7 @@ class ObservationFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final hasSurahFilter =
         onSelectSurah != null && (selectedSurah != null || surahCounts.isNotEmpty);
     return SingleChildScrollView(
@@ -40,14 +41,16 @@ class ObservationFilterBar extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           _typeChip(
+            palette,
             'الكل',
             selectedType == null,
-            AppColors.accentGreen,
+            palette.accentGreen,
             () => onSelectType(null),
           ),
           for (final type in ObservationType.values) ...[
             const SizedBox(width: 6),
             _typeChip(
+              palette,
               type.labelAr,
               selectedType == type,
               type.swatchColor,
@@ -60,6 +63,7 @@ class ObservationFilterBar extends StatelessWidget {
   }
 
   Widget _typeChip(
+    AppPalette palette,
     String label,
     bool selected,
     Color color,
@@ -71,14 +75,14 @@ class ObservationFilterBar extends StatelessWidget {
         style: TextStyle(
           fontSize: 13,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? Colors.white : AppColors.ink,
+          color: selected ? Colors.white : palette.ink,
         ),
       ),
       selected: selected,
       selectedColor: color,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: palette.cardBg,
       showCheckmark: false,
-      side: BorderSide(color: selected ? color : AppColors.borderSubtle),
+      side: BorderSide(color: selected ? color : palette.borderSubtle),
       onSelected: (_) => onTap(),
     );
   }

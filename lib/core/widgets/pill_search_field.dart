@@ -21,35 +21,36 @@ class PillSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return TextField(
       controller: controller,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: AppColors.ink, fontSize: 15),
+      style: TextStyle(color: palette.ink, fontSize: 15),
       onChanged: onChanged,
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(color: AppColors.mutedInk, fontSize: 15),
-        prefixIcon: const Icon(Icons.search, color: AppColors.accentGreen),
+        hintStyle: TextStyle(color: palette.mutedInk, fontSize: 15),
+        prefixIcon: Icon(Icons.search, color: palette.accentGreen),
         suffixIcon: query.isNotEmpty
             ? IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.close,
-                  color: AppColors.mutedInk,
+                  color: palette.mutedInk,
                   size: 20,
                 ),
                 onPressed: onClear,
               )
             : const SizedBox(width: 48),
         filled: true,
-        fillColor: AppColors.paperBg,
+        fillColor: palette.paperBg,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
-          borderSide: const BorderSide(color: AppColors.borderSubtle),
+          borderSide: BorderSide(color: palette.borderSubtle),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
-          borderSide: const BorderSide(color: AppColors.accentGreen),
+          borderSide: BorderSide(color: palette.accentGreen),
         ),
       ),
     );

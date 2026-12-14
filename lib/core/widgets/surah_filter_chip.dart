@@ -19,10 +19,11 @@ class SurahFilterChip extends StatelessWidget {
 
   Future<void> _openSurahPicker(BuildContext context) async {
     final surahIds = surahCounts.keys.toList()..sort();
+    final palette = AppColors.of(context);
 
     final picked = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: AppColors.paperBg,
+      backgroundColor: palette.paperBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -34,12 +35,12 @@ class SurahFilterChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'تصفية حسب السورة',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+                  color: palette.ink,
                 ),
               ),
               const SizedBox(height: 8),
@@ -53,13 +54,13 @@ class SurahFilterChip extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       tileColor: selectedSurah == null
-                          ? AppColors.accentGreen.withValues(alpha: 0.14)
+                          ? palette.accentGreen.withValues(alpha: 0.14)
                           : null,
-                      title: const Text(
+                      title: Text(
                         'كل السور',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
+                          color: palette.ink,
                         ),
                       ),
                       onTap: () => Navigator.of(ctx).pop(0),
@@ -70,19 +71,19 @@ class SurahFilterChip extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         tileColor: selectedSurah == id
-                            ? AppColors.accentGreen.withValues(alpha: 0.14)
+                            ? palette.accentGreen.withValues(alpha: 0.14)
                             : null,
                         title: Text(
                           '${convertToArabicNumber('$id')}. ${getSurahNameArabic(id)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
+                            color: palette.ink,
                           ),
                         ),
                         trailing: Text(
                           convertToArabicNumber('${surahCounts[id]}'),
-                          style: const TextStyle(
-                            color: AppColors.accentGreen,
+                          style: TextStyle(
+                            color: palette.accentGreen,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -102,20 +103,21 @@ class SurahFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     if (selectedSurah != null) {
       return InputChip(
         label: Text(
           getSurahNameArabic(selectedSurah!),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: AppColors.ink,
+            color: palette.ink,
           ),
         ),
-        backgroundColor: AppColors.accentGreen.withValues(alpha: 0.16),
+        backgroundColor: palette.accentGreen.withValues(alpha: 0.16),
         deleteIcon: const Icon(Icons.close, size: 16),
-        deleteIconColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.accentGreen),
+        deleteIconColor: palette.ink,
+        side: BorderSide(color: palette.accentGreen),
         onPressed: () => _openSurahPicker(context),
         onDeleted: () => onSelectSurah(null),
       );
@@ -126,21 +128,21 @@ class SurahFilterChip extends StatelessWidget {
     }
 
     return ActionChip(
-      avatar: const Icon(
+      avatar: Icon(
         Icons.keyboard_arrow_down,
         size: 18,
-        color: AppColors.ink,
+        color: palette.ink,
       ),
-      label: const Text(
+      label: Text(
         'السورة',
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: AppColors.ink,
+          color: palette.ink,
         ),
       ),
-      backgroundColor: AppColors.cardBg,
-      side: const BorderSide(color: AppColors.borderSubtle),
+      backgroundColor: palette.cardBg,
+      side: BorderSide(color: palette.borderSubtle),
       onPressed: () => _openSurahPicker(context),
     );
   }

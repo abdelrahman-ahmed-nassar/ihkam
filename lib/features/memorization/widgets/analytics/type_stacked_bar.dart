@@ -25,7 +25,7 @@ class TypeStackedBar extends StatelessWidget {
       return Container(
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.borderSubtle,
+          color: AppColors.of(context).borderSubtle,
           borderRadius: BorderRadius.circular(height / 2),
         ),
       );

@@ -60,6 +60,7 @@ class _PageBookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final isOdd = page.isOdd;
     final pageLabel = convertToArabicNumber('$page');
 
@@ -68,9 +69,9 @@ class _PageBookTile extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: filled ? AppColors.accentGreen : AppColors.paperBg,
+            color: filled ? palette.accentGreen : palette.paperBg,
             border: Border.all(
-              color: isActive ? AppColors.ink : AppColors.accentGreen,
+              color: isActive ? palette.ink : palette.accentGreen,
               width: isActive ? 1.8 : 1.2,
             ),
           ),

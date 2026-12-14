@@ -50,21 +50,22 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accentGreen),
+      return Center(
+        child: CircularProgressIndicator(color: palette.accentGreen),
       );
     }
 
     if (_phrases.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
             'لا توجد متشابهات مسجلة لهذه الآية.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: AppColors.mutedInk,
+              color: palette.mutedInk,
               fontSize: 14,
               height: 1.6,
             ),
@@ -95,9 +96,9 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.paperBg,
+            color: palette.paperBg,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.borderSubtle),
+            border: Border.all(color: palette.borderSubtle),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,10 +107,10 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
                 children: [
                   Text(
                     _ordinalMawdiLabel(index),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      color: palette.ink,
                     ),
                   ),
                   const Spacer(),
@@ -150,12 +151,12 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
                     fontFamily: qcfPageFont(currentPage),
                     package: 'qcf_quran',
                     fontSize: 19,
-                    color: AppColors.ink,
+                    color: palette.ink,
                     height: 1.5,
                   ),
                 ),
               ],
-              const Divider(color: AppColors.borderSubtle, height: 18),
+              Divider(color: palette.borderSubtle, height: 18),
               for (final match in visibleMatches) ...[
                 _MutashabihatMatchCard(
                   match: match,
@@ -173,7 +174,7 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.accentGreen,
+                      foregroundColor: palette.accentGreen,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 4,
@@ -239,12 +240,13 @@ class _MutashabihatMatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     final surahName = getSurahNameArabic(match.surah);
     final verseLabel = convertToArabicNumber('${match.verse}');
     final matchPage = getPageNumber(match.surah, match.verse);
 
     return Material(
-      color: AppColors.cardBg,
+      color: palette.cardBg,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -258,17 +260,17 @@ class _MutashabihatMatchCard extends StatelessWidget {
                 children: [
                   Text(
                     '$surahName • آية $verseLabel',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.accentGreen,
+                      color: palette.accentGreen,
                     ),
                   ),
                   const Spacer(),
-                  const Icon(
+                  Icon(
                     Icons.chevron_left,
                     size: 18,
-                    color: AppColors.mutedInk,
+                    color: palette.mutedInk,
                   ),
                 ],
               ),
@@ -287,7 +289,7 @@ class _MutashabihatMatchCard extends StatelessWidget {
                   fontFamily: qcfPageFont(matchPage),
                   package: 'qcf_quran',
                   fontSize: 20,
-                  color: AppColors.ink,
+                  color: palette.ink,
                   height: 1.5,
                 ),
               ),

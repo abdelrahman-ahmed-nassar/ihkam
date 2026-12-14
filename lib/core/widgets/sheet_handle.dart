@@ -13,7 +13,7 @@ class SheetHandle extends StatelessWidget {
         width: 40,
         height: 4,
         decoration: BoxDecoration(
-          color: AppColors.borderSubtle,
+          color: AppColors.of(context).borderSubtle,
           borderRadius: BorderRadius.circular(2),
         ),
       ),

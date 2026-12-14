@@ -191,7 +191,7 @@ class _MushafPageState extends State<MushafPage> {
 
   TextStyle? _highlightStyleForWord(WordPosition pos) {
     if (_selection?.contains(pos) ?? false) {
-      return const TextStyle(backgroundColor: AppColors.selectionTint);
+      return TextStyle(backgroundColor: AppColors.of(context).selectionTint);
     }
     if (widget.displayMode == ObservationDisplayMode.off) return null;
     ObservationType? matchedType;
@@ -214,7 +214,7 @@ class _MushafPageState extends State<MushafPage> {
     if (sel != null &&
         sel.contains(lastWord) &&
         (sel.end.surah > surah || sel.end.verse > verse)) {
-      return const TextStyle(backgroundColor: AppColors.selectionTint);
+      return TextStyle(backgroundColor: AppColors.of(context).selectionTint);
     }
     if (widget.displayMode == ObservationDisplayMode.off) return null;
     ObservationType? matchedType;
