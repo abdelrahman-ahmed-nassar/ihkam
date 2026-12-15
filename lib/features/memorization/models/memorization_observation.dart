@@ -21,6 +21,7 @@ class MemorizationObservation {
   final int endGlobalAyah;
   final ObservationType type;
   final String? note;
+  final int? mutashabihatGroupId;
   final DateTime createdAt;
 
   const MemorizationObservation({
@@ -33,6 +34,7 @@ class MemorizationObservation {
     required this.endGlobalAyah,
     required this.type,
     this.note,
+    this.mutashabihatGroupId,
     required this.createdAt,
   });
 
@@ -46,6 +48,7 @@ class MemorizationObservation {
     required WordPosition b,
     required ObservationType type,
     String? note,
+    int? mutashabihatGroupId,
     DateTime? createdAt,
   }) {
     final ordered = a <= b ? (a, b) : (b, a);
@@ -59,6 +62,7 @@ class MemorizationObservation {
       endGlobalAyah: globalAyahId(ordered.$2.surah, ordered.$2.verse),
       type: type,
       note: note,
+      mutashabihatGroupId: mutashabihatGroupId,
       createdAt: createdAt ?? DateTime.now(),
     );
   }
@@ -76,6 +80,8 @@ class MemorizationObservation {
     ObservationType? type,
     String? note,
     bool clearNote = false,
+    int? mutashabihatGroupId,
+    bool clearMutashabihatGroupId = false,
     DateTime? createdAt,
   }) {
     return MemorizationObservation(
@@ -88,6 +94,9 @@ class MemorizationObservation {
       endGlobalAyah: endGlobalAyah ?? this.endGlobalAyah,
       type: type ?? this.type,
       note: clearNote ? null : (note ?? this.note),
+      mutashabihatGroupId: clearMutashabihatGroupId
+          ? null
+          : (mutashabihatGroupId ?? this.mutashabihatGroupId),
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -106,6 +115,7 @@ class MemorizationObservation {
         'end_global_ayah': endGlobalAyah,
         'category': type.key,
         'note': note,
+        'mutashabihat_group_id': mutashabihatGroupId,
         'created_at': createdAt.toIso8601String(),
       };
 
@@ -135,6 +145,7 @@ class MemorizationObservation {
           (map['end_global_ayah'] as int?) ?? globalAyahId(endSurah, endVerse),
       type: ObservationType.fromKey(map['category'] as String),
       note: map['note'] as String?,
+      mutashabihatGroupId: map['mutashabihat_group_id'] as int?,
       createdAt: DateTime.parse(map['created_at'] as String),
     );
   }

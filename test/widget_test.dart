@@ -781,7 +781,7 @@ void main() {
     // Re-open action sheet and delete the observation.
     await tester.tap(find.text('ملاحظة قابلة للتعديل'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.tap(find.byIcon(Icons.delete_outline).last);
     await tester.pumpAndSettle();
 
     expect(find.text('ملاحظة قابلة للتعديل'), findsNothing);
@@ -861,7 +861,7 @@ void main() {
     expect(find.text('تأمل في الفاتحة'), findsOneWidget);
 
     // Delete the Tadabbur note.
-    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.tap(find.byIcon(Icons.delete_outline).last);
     await tester.pumpAndSettle();
     expect(find.text('تأمل في الفاتحة'), findsNothing);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
@@ -1520,5 +1520,201 @@ void main() {
     await tester.pumpWidget(buildHud(pageNumber: 202, isBookmarked: false));
     expect(find.text('١'), findsOneWidget);
     expect(find.text('٢'), findsNothing);
+  });
+
+  test('ObservationRepository manages named many-to-many Mutashabihat groups', () async {
+    final db = AppDatabase.withPath(inMemoryDatabasePath);
+    final repo = ObservationRepository(() => db);
+
+    final a = await repo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 6,
+        a: const WordPosition(surah: 2, verse: 35, wordIndex: 0),
+        b: const WordPosition(surah: 2, verse: 35, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+        note: 'وقلنا يا آدم',
+      ),
+    );
+    final b = await repo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 152,
+        a: const WordPosition(surah: 7, verse: 19, wordIndex: 0),
+        b: const WordPosition(surah: 7, verse: 19, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+        note: 'ويا آدم',
+      ),
+    );
+    final c = await repo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 9,
+        a: const WordPosition(surah: 2, verse: 58, wordIndex: 0),
+        b: const WordPosition(surah: 2, verse: 58, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+      ),
+    );
+
+    final g1 = await repo.createMutashabihatGroup(
+      name: 'إسكان آدم',
+      initialObservationId: a.id!,
+    );
+    final g2 = await repo.createMutashabihatGroup(
+      name: 'مواضع البقرة',
+      initialObservationId: a.id!,
+    );
+    await repo.addObservationToGroup(g1.id, b.id!);
+    await repo.addObservationToGroup(g2.id, c.id!);
+
+    // Observation `a` belongs to both groups simultaneously.
+    final aGroupIds = await repo.getGroupIdsForObservation(a.id!);
+    expect(aGroupIds, {g1.id, g2.id});
+
+    await repo.renameMutashabihatGroup(g1.id, 'آدم والجنة');
+    var groups = await repo.getAllMutashabihatGroups();
+    expect(groups, hasLength(2));
+    expect(groups.firstWhere((g) => g.id == g1.id).name, 'آدم والجنة');
+
+    // Removing the only remaining member deletes the empty group cleanly.
+    await repo.removeObservationFromGroup(g2.id, a.id!);
+    await repo.removeObservationFromGroup(g2.id, c.id!);
+    groups = await repo.getAllMutashabihatGroups();
+    expect(groups.map((g) => g.id), [g1.id]);
+
+    // Deleting observations removes them from groups and cleans up empty groups.
+    await repo.deleteObservation(a.id!);
+    await repo.deleteObservation(b.id!);
+    groups = await repo.getAllMutashabihatGroups();
+    expect(groups, isEmpty);
+
+    await db.close();
+  });
+
+  testWidgets('AyahMutashabihatTab displays named personal Mutashabihat groups', (
+    tester,
+  ) async {
+    final db = AppDatabase.withPath(inMemoryDatabasePath);
+    final obsRepo = ObservationRepository(() => db);
+    final a = await obsRepo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 6,
+        a: const WordPosition(surah: 2, verse: 35, wordIndex: 0),
+        b: const WordPosition(surah: 2, verse: 35, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+        note: 'البقرة فيها وقلنا',
+      ),
+    );
+    final b = await obsRepo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 152,
+        a: const WordPosition(surah: 7, verse: 19, wordIndex: 0),
+        b: const WordPosition(surah: 7, verse: 19, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+        note: 'الأعراف بلا قلنا',
+      ),
+    );
+    final group = await obsRepo.createMutashabihatGroup(
+      name: 'إسكان آدم الجنة',
+      initialObservationId: a.id!,
+    );
+    await obsRepo.addObservationToGroup(group.id, b.id!);
+
+    final emptyMutRepo = MutashabihatRepository.withMaps(
+      phrases: const {},
+      phraseVerses: const {},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Directionality(
+            textDirection: TextDirection.rtl,
+            child: AyahMutashabihatTab(
+              surah: 2,
+              verse: 35,
+              repository: emptyMutRepo,
+              observationRepository: obsRepo,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('إسكان آدم الجنة'), findsOneWidget);
+    expect(find.text('الأعراف • آية ١٩'), findsOneWidget);
+    expect(find.text('الأعراف بلا قلنا'), findsOneWidget);
+
+    await db.close();
+  });
+
+  testWidgets('MutashabihatListPage displays named personal Mutashabihat groups', (
+    tester,
+  ) async {
+    final db = AppDatabase.withPath(inMemoryDatabasePath);
+    final obsRepo = ObservationRepository(() => db);
+    final a = await obsRepo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 6,
+        a: const WordPosition(surah: 2, verse: 35, wordIndex: 0),
+        b: const WordPosition(surah: 2, verse: 35, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+        note: 'البقرة والأعراف',
+      ),
+    );
+    final b = await obsRepo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 152,
+        a: const WordPosition(surah: 7, verse: 19, wordIndex: 0),
+        b: const WordPosition(surah: 7, verse: 19, wordIndex: 2),
+        type: ObservationType.mutashabihat,
+      ),
+    );
+    final group = await obsRepo.createMutashabihatGroup(
+      name: 'قصة آدم',
+      initialObservationId: a.id!,
+    );
+    await obsRepo.addObservationToGroup(group.id, b.id!);
+
+    // Ungrouped observation earlier in Mushaf order should appear AFTER grouped items.
+    await obsRepo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 2,
+        a: const WordPosition(surah: 2, verse: 1, wordIndex: 0),
+        b: const WordPosition(surah: 2, verse: 1, wordIndex: 0),
+        type: ObservationType.mutashabihat,
+        note: 'موضع غير مصنف',
+      ),
+    );
+
+    final emptyMutRepo = MutashabihatRepository.withMaps(
+      phrases: const {},
+      phraseVerses: const {},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MutashabihatListPage(
+          repository: emptyMutRepo,
+          observationRepository: obsRepo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('متشابهاتي'), findsOneWidget);
+    expect(find.text('قصة آدم'), findsOneWidget);
+    expect(find.text('٢ مواضع • ٢ سور'), findsOneWidget);
+    expect(find.text('بدون مجموعة'), findsOneWidget);
+    expect(find.text('موضع غير مصنف'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('قصة آدم')).dy,
+      lessThan(tester.getTopLeft(find.text('بدون مجموعة')).dy),
+    );
+
+    await tester.tap(find.text('قصة آدم'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الأعراف • آية ١٩'), findsOneWidget);
+
+    await db.close();
   });
 }

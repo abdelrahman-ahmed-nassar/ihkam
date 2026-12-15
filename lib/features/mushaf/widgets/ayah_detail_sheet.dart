@@ -253,6 +253,7 @@ class _AyahObservationsTab extends StatelessWidget {
                 onUpdate: (type, note) => onUpdateObservation(obs, type, note),
                 onDelete: () => onDeleteObservation(obs),
               ),
+              onDelete: () => onDeleteObservation(obs),
             );
           },
         );
@@ -264,10 +265,12 @@ class _AyahObservationsTab extends StatelessWidget {
 class _AyahObservationCard extends StatelessWidget {
   final MemorizationObservation observation;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   const _AyahObservationCard({
     required this.observation,
     required this.onTap,
+    required this.onDelete,
   });
 
   @override
@@ -312,6 +315,22 @@ class _AyahObservationCard extends StatelessWidget {
                     Icons.edit_outlined,
                     size: 18,
                     color: palette.mutedInk,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: palette.danger,
+                    ),
+                    tooltip: 'حذف الموضع',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onDelete,
                   ),
                 ],
               ),

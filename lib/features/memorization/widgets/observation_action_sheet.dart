@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/sheet_handle.dart';
 import '../models/memorization_observation.dart';
 import '../utils/observation_text_helper.dart';
+import 'mutashabihat_link_sheet.dart';
 import 'observation_note_field.dart';
 import 'observation_type_button.dart';
 
@@ -151,6 +152,33 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
                 }).toList(),
               ),
               const SizedBox(height: 12),
+              if (widget.observation.type == ObservationType.mutashabihat &&
+                  widget.observation.id != null) ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ObservationType.mutashabihat.swatchColor,
+                    side: BorderSide(
+                      color: ObservationType.mutashabihat.swatchColor
+                          .withValues(alpha: 0.5),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.link, size: 18),
+                  label: const Text(
+                    'إضافة إلى مجموعة متشابهات',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () async {
+                    await showMutashabihatLinkSheet(
+                      context: context,
+                      observation: widget.observation,
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: palette.accentGreen,

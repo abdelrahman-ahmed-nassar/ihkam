@@ -57,3 +57,33 @@ String extractObservationSearchText(MemorizationObservation observation) {
 
   return verses.join(' ');
 }
+
+/// Extracts up to [maxWords] Uthmani Arabic words from [observation]'s start
+/// range for use as a concise, human-readable title.
+String extractObservationArabicTitle(
+  MemorizationObservation observation, {
+  int maxWords = 5,
+}) {
+  final words = getVerse(
+    observation.start.surah,
+    observation.start.verse,
+    verseEndSymbol: false,
+  ).split(' ').where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) {
+    final surahName = getSurahNameArabic(observation.start.surah);
+    final verseLabel = convertToArabicNumber('${observation.start.verse}');
+    return '$surahName • آية $verseLabel';
+  }
+
+  final startIdx = observation.start.wordIndex.clamp(0, words.length - 1);
+  final rawEnd = observation.end.surah == observation.start.surah &&
+          observation.end.verse == observation.start.verse
+      ? observation.end.wordIndex
+      : words.length - 1;
+  final endIdx = rawEnd.clamp(startIdx, words.length - 1);
+  final selected = words.sublist(startIdx, endIdx + 1);
+  if (selected.length <= maxWords) {
+    return selected.join(' ');
+  }
+  return '${selected.take(maxWords).join(' ')}...';
+}

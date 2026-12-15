@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../memorization/data/observation_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/models/observation_display_mode.dart';
+import '../../memorization/widgets/mutashabihat_link_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
@@ -272,7 +274,101 @@ class _MushafPageState extends State<MushafPage> {
         result.type,
         result.note,
       );
+      if (result.type == ObservationType.mutashabihat && mounted) {
+        await _openGroupPickerForCreated(sel.start, sel.end);
+      }
     }
+  }
+
+  Future<void> _openGroupPickerForCreated(
+    WordPosition a,
+    WordPosition b,
+  ) async {
+    final ordered = a <= b ? (a, b) : (b, a);
+    final pageObs = await ObservationRepository.instance.getObservationsForPage(
+      widget.pageNumber,
+    );
+    if (!mounted) return;
+    MemorizationObservation? created;
+    for (final obs in pageObs.reversed) {
+      if (obs.type == ObservationType.mutashabihat &&
+          obs.start == ordered.$1 &&
+          obs.end == ordered.$2 &&
+          obs.id != null) {
+        created = obs;
+        break;
+      }
+    }
+    if (created == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      await showMutashabihatLinkSheet(context: context, observation: created);
+      return;
+    }
+    final palette = AppColors.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        dismissDirection: DismissDirection.horizontal,
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: palette.cardBg,
+        elevation: 4,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: palette.borderSubtle),
+        ),
+        content: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'تم تسجيل موضع المتشابهات',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: ObservationType.mutashabihat.swatchColor,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  if (!mounted) return;
+                  showMutashabihatLinkSheet(
+                    context: context,
+                    observation: created!,
+                  );
+                },
+                child: const Text(
+                  'إضافة لمجموعة',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: Icon(Icons.close, size: 16, color: palette.mutedInk),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => messenger.hideCurrentSnackBar(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _onLongPressCancel() {

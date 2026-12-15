@@ -27,21 +27,27 @@ List<String> extractQcfGlyphs(int surah, int verse) {
 }
 
 /// Builds QCF [InlineSpan]s for ([surah], [verse]), highlighting any glyph whose
-/// corresponding Uthmani 0-based word index falls within [highlightRanges].
+/// index falls within [highlightRanges]. When [mapWordRangesToGlyphs] is true,
+/// [highlightRanges] are treated as 0-based Uthmani word indices and mapped to
+/// QCF glyph indices; set to false when [highlightRanges] are already QCF glyph
+/// indices (such as [MemorizationObservation] ranges).
 List<InlineSpan> buildHighlightedAyahSpans({
   required int surah,
   required int verse,
   required List<WordIndexRange> highlightRanges,
   required Color highlightColor,
   bool includeVerseEnd = true,
+  bool mapWordRangesToGlyphs = true,
 }) {
   final glyphs = extractQcfGlyphs(surah, verse);
-  final glyphRanges = mapUthmaniWordRangesToQcfGlyphRanges(
-    surah: surah,
-    verse: verse,
-    glyphCount: glyphs.length,
-    wordRanges: highlightRanges,
-  );
+  final glyphRanges = mapWordRangesToGlyphs
+      ? mapUthmaniWordRangesToQcfGlyphRanges(
+          surah: surah,
+          verse: verse,
+          glyphCount: glyphs.length,
+          wordRanges: highlightRanges,
+        )
+      : highlightRanges;
   final spans = <InlineSpan>[];
 
   for (var i = 0; i < glyphs.length; i++) {
