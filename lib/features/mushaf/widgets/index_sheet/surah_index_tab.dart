@@ -22,8 +22,8 @@ class SurahIndexTab extends StatelessWidget {
     final normalizedQuery = normalizeArabicForSearch(query);
     final items = surahMetadata.where((s) {
       if (normalizedQuery.isEmpty) return true;
-      final name = normalizeArabicForSearch(getSurahNameArabic(s.id));
-      return name.contains(normalizedQuery) || '${s.id}'.contains(normalizedQuery);
+      return s.searchKey.contains(normalizedQuery) ||
+          '${s.id}'.contains(normalizedQuery);
     }).toList();
 
     return ListView.separated(
@@ -33,8 +33,7 @@ class SurahIndexTab extends StatelessWidget {
       itemBuilder: (context, index) {
         final surah = items[index];
         return IndexPillTile(
-          label:
-              '${convertToArabicNumber('${surah.id}')}. ${getSurahNameArabic(surah.id)}',
+          label: '${convertToArabicNumber('${surah.id}')}. ${surah.nameAr}',
           trailing: convertToArabicNumber('${surah.startPage}'),
           isActive: surah.id == currentSurah,
           onTap: () => onSelectPage(surah.startPage),

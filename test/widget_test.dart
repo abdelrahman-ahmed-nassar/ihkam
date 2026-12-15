@@ -16,7 +16,9 @@ import 'package:ihkam/features/mushaf/data/tadabbur_repository.dart';
 import 'package:ihkam/features/mushaf/pages/mutashabihat_list_page.dart';
 import 'package:ihkam/features/mushaf/pages/quran_page.dart';
 import 'package:ihkam/features/mushaf/widgets/ayah_mutashabihat_tab.dart';
+import 'package:ihkam/core/theme/app_colors.dart';
 import 'package:ihkam/features/mushaf/widgets/mushaf_page.dart';
+import 'package:ihkam/features/mushaf/widgets/mushaf_top_hud.dart';
 import 'package:ihkam/main.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1288,10 +1290,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Bookmark page 1 via top HUD.
-    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.bookmark_border));
+    expect(find.byTooltip('إضافة علامة'), findsOneWidget);
+    expect(find.byIcon(Icons.bookmark), findsNothing);
+    await tester.tap(find.byTooltip('إضافة علامة'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    expect(find.byTooltip('إزالة العلامة'), findsOneWidget);
 
     // Open sidebar drawer and navigate to BookmarksPage.
     await tester.tap(find.byIcon(Icons.menu));
@@ -1335,5 +1339,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ورد الفجر'), findsOneWidget);
+  });
+
+  testWidgets(
+      'MushafTopHud spread bookmark shows page direction, Juz numbers, and bookmark ribbon',
+      (tester) async {
+    Widget buildHud({required int pageNumber, required bool isBookmarked}) {
+      return MaterialApp(
+        theme: ThemeData(extensions: const [AppPalette.parchment]),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: MushafTopHud(
+              pageNumber: pageNumber,
+              surahLabel: '٩ التوبة',
+              pageLabel: '$pageNumber',
+              juzLabel: 'الجزء ١٠',
+              isBookmarked: isBookmarked,
+              onOpenSettings: () {},
+              onToggleBookmark: () {},
+              onOpenIndex: (_) {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Page 194 is even (left page) and 13th page of Juz 10; facing page 193 is 12th on the right.
+    await tester.pumpWidget(buildHud(pageNumber: 194, isBookmarked: false));
+    expect(find.text('١٣'), findsOneWidget);
+    expect(find.text('١٢'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('١٣')).dx,
+      lessThan(tester.getCenter(find.text('١٢')).dx),
+    );
+    expect(find.byIcon(Icons.bookmark), findsNothing);
+
+    // Bookmarked state shows the bookmark ribbon icon.
+    await tester.pumpWidget(buildHud(pageNumber: 194, isBookmarked: true));
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
+
+    // Page 201 is the last page of Juz 10 (20), and page 202 is the first page of Juz 11 (1).
+    await tester.pumpWidget(buildHud(pageNumber: 201, isBookmarked: false));
+    expect(find.text('٢٠'), findsOneWidget);
+
+    await tester.pumpWidget(buildHud(pageNumber: 202, isBookmarked: false));
+    expect(find.text('١'), findsOneWidget);
+    expect(find.text('٢'), findsNothing);
   });
 }

@@ -280,6 +280,7 @@ class _QuranPageState extends State<QuranPage> {
             child: Column(
               children: [
                 MushafTopHud(
+                  pageNumber: _currentPage,
                   surahLabel:
                       '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}',
                   pageLabel: convertToArabicNumber('$_currentPage'),

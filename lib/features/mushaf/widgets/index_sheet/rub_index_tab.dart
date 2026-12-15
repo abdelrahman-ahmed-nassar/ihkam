@@ -24,21 +24,16 @@ class RubIndexTab extends StatefulWidget {
 }
 
 class _RubIndexTabState extends State<RubIndexTab> {
-  static final List<_RubDisplayItem> _allItems = _buildAllItems();
-
-  static List<_RubDisplayItem> _buildAllItems() {
-    return rubMetadata.map((rub) {
-      final surahName = getSurahNameArabic(rub.surah);
-      return _RubDisplayItem(
-        meta: rub,
-        openingText: rub.openingText,
-        surahName: surahName,
-        normalizedSearchText: normalizeArabicForSearch(
-          '${rub.openingText} $surahName الجزء ${rub.juzId} الحزب ${rub.hizbId} ${rub.startPage}',
+  static final List<_RubDisplayItem> _allItems = rubMetadata
+      .map(
+        (rub) => _RubDisplayItem(
+          meta: rub,
+          openingText: rub.openingText,
+          surahName: surahMetadata[rub.surah - 1].nameAr,
+          normalizedSearchText: rub.searchKey,
         ),
-      );
-    }).toList(growable: false);
-  }
+      )
+      .toList(growable: false);
 
   @override
   Widget build(BuildContext context) {

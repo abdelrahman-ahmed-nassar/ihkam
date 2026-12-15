@@ -22,8 +22,8 @@ class JuzIndexTab extends StatelessWidget {
     final normalizedQuery = normalizeArabicForSearch(query);
     final items = juzMetadata.where((j) {
       if (normalizedQuery.isEmpty) return true;
-      final label = normalizeArabicForSearch(j.nameAr);
-      return label.contains(normalizedQuery) || '${j.id}'.contains(normalizedQuery);
+      return j.searchKey.contains(normalizedQuery) ||
+          '${j.id}'.contains(normalizedQuery);
     }).toList();
 
     return ListView.separated(
