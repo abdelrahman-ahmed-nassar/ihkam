@@ -128,10 +128,10 @@ class _PageSpreadBookmarkButton extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: active ? palette.accentGreen : palette.paperBg,
+            color: active ? palette.ink : palette.paperBg,
             borderRadius: radius,
             border: Border.all(
-              color: palette.accentGreen,
+              color: palette.ink,
               width: 1.1,
             ),
           ),
@@ -144,7 +144,7 @@ class _PageSpreadBookmarkButton extends StatelessWidget {
                     fontSize: 10,
                     height: 1.0,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                    color: active ? Colors.white : palette.accentGreen,
+                    color: active ? palette.paperBg : palette.ink,
                   ),
                 ),
         ),
