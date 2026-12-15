@@ -6,6 +6,7 @@ import '../../../../core/widgets/sheet_handle.dart';
 import 'ayah_search_tab.dart';
 import 'juz_index_tab.dart';
 import 'page_index_tab.dart';
+import 'rub_index_tab.dart';
 import 'surah_index_tab.dart';
 
 class QuranIndexSheet extends StatefulWidget {
@@ -13,6 +14,7 @@ class QuranIndexSheet extends StatefulWidget {
   final int currentPage;
   final int currentSurah;
   final int currentJuz;
+  final int currentRub;
 
   const QuranIndexSheet({
     super.key,
@@ -20,6 +22,7 @@ class QuranIndexSheet extends StatefulWidget {
     required this.currentPage,
     required this.currentSurah,
     required this.currentJuz,
+    this.currentRub = 1,
   });
 
   @override
@@ -32,15 +35,21 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
-  static const _tabHints = ['السورة', 'الجزء', 'الصفحة', 'ابحث عن كلمة أو آية...'];
+  static const _tabHints = [
+    'السورة',
+    'الجزء',
+    'الصفحة',
+    'الربع',
+    'ابحث عن كلمة أو آية...',
+  ];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 4,
+      length: 5,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 3),
+      initialIndex: widget.initialTabIndex.clamp(0, 4),
     );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) setState(() {});
@@ -83,6 +92,7 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
               TabBar(
                 controller: _tabController,
                 indicatorSize: TabBarIndicatorSize.tab,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 labelColor: palette.ink,
                 unselectedLabelColor: palette.mutedInk,
                 labelStyle: const TextStyle(
@@ -98,13 +108,14 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
                       BorderSide(color: palette.accentGreen, width: 3.5),
                   borderRadius:
                       const BorderRadius.vertical(top: Radius.circular(3)),
-                  insets: const EdgeInsets.symmetric(horizontal: 24),
+                  insets: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 dividerColor: palette.borderSubtle,
                 tabs: const [
                   Tab(text: 'السورة'),
                   Tab(text: 'الجزء'),
                   Tab(text: 'الصفحة'),
+                  Tab(text: 'الربع'),
                   Tab(text: 'البحث'),
                 ],
               ),
@@ -138,6 +149,11 @@ class _QuranIndexSheetState extends State<QuranIndexSheet>
                     PageIndexTab(
                       query: _query,
                       currentPage: widget.currentPage,
+                      onSelectPage: _selectPage,
+                    ),
+                    RubIndexTab(
+                      query: _query,
+                      currentRub: widget.currentRub,
                       onSelectPage: _selectPage,
                     ),
                     AyahSearchTab(

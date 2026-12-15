@@ -563,6 +563,62 @@ void main() {
     expect(pageMeta(604).rubInJuz, 8);
   });
 
+  test('rubMetadata has 240 entries with accurate juz, hizb, and page', () {
+    expect(rubMetadata.length, 240);
+    expect(rubMetadata.first.surah, 1);
+    expect(rubMetadata.first.ayah, 1);
+    expect(rubMetadata.first.startPage, 1);
+    expect(rubMetadata.first.hizbId, 1);
+    expect(rubMetadata.first.rubInHizb, 1);
+
+    // Rub 2 (1/4 of Hizb 1) starts at Al-Baqarah 26 on page 5.
+    expect(rubMetadata[1].surah, 2);
+    expect(rubMetadata[1].ayah, 26);
+    expect(rubMetadata[1].startPage, 5);
+    expect(rubMetadata[1].rubInHizb, 2);
+
+    // Rub 240 (last rub) starts at Al-Adiyat 9 on page 600.
+    expect(rubMetadata.last.surah, 100);
+    expect(rubMetadata.last.ayah, 9);
+    expect(rubMetadata.last.startPage, 600);
+    expect(rubMetadata.last.juzId, 30);
+    expect(rubMetadata.last.hizbId, 60);
+    expect(rubMetadata.last.rubInHizb, 4);
+  });
+
+  testWidgets('opens الربع tab in index, filters, and jumps to selected rub', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pump();
+
+    await tester.tap(find.textContaining('الفاتحة'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الربع'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الجزء ١'), findsOneWidget);
+    expect(find.textContaining('البقرة: ٢٦ - الصفحة ٥'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'الجزء 2');
+    await tester.pumpAndSettle();
+
+    expect(find.text('الجزء ٢'), findsOneWidget);
+    expect(find.text('الجزء ١'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('البقرة: ٢٦ - الصفحة ٥'));
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<MushafPage>(find.byType(MushafPage));
+    expect(page.pageNumber, 5);
+  });
+
   test('buildFlashcardPromptSpans includes previous ayah at start of ayah (Al-Baqarah 283)', () {
     final obs = MemorizationObservation.normalized(
       pageNumber: 49,

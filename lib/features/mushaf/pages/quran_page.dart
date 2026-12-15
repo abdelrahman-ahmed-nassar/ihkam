@@ -102,9 +102,14 @@ class _QuranPageState extends State<QuranPage> {
     super.dispose();
   }
 
-  ({int surah, int juz, int rubInJuz}) _currentMeta() {
+  ({int surah, int juz, int rubInJuz, int rubId}) _currentMeta() {
     final meta = pageMeta(_currentPage);
-    return (surah: meta.startSurah, juz: meta.rubJuzId, rubInJuz: meta.rubInJuz);
+    return (
+      surah: meta.startSurah,
+      juz: meta.rubJuzId,
+      rubInJuz: meta.rubInJuz,
+      rubId: meta.rubId,
+    );
   }
 
   Future<void> _pushAndJumpIfSelected(
@@ -234,6 +239,7 @@ class _QuranPageState extends State<QuranPage> {
           currentPage: _currentPage,
           currentSurah: meta.surah,
           currentJuz: meta.juz,
+          currentRub: meta.rubId,
         ),
       ),
     );
