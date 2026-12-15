@@ -538,20 +538,25 @@ void main() {
     expect(ayahFromGlobalId(293), (surah: 2, verse: 286));
   });
 
-  test('pageMeta resolves end-of-page rubId, rubJuzId, and rubInJuz', () {
+  test('pageMeta resolves start-of-page rubId, rubJuzId, and rubInJuz', () {
     expect(pageMeta(1).rubId, 1);
     expect(pageMeta(1).rubJuzId, 1);
     expect(pageMeta(1).rubInJuz, 1);
 
-    // Page 62 transitions mid-page into Juz 4, Rub 1.
-    expect(pageMeta(62).rubId, 25);
-    expect(pageMeta(62).rubJuzId, 4);
-    expect(pageMeta(62).rubInJuz, 1);
+    // Page 62 starts in Juz 3, Rub 8 and transitions mid-page into Juz 4, Rub 1.
+    expect(pageMeta(62).rubId, 24);
+    expect(pageMeta(62).rubJuzId, 3);
+    expect(pageMeta(62).rubInJuz, 8);
 
     // Page 77 is Juz 4, Rub 7 of 8.
     expect(pageMeta(77).rubId, 31);
     expect(pageMeta(77).rubJuzId, 4);
     expect(pageMeta(77).rubInJuz, 7);
+
+    // Page 600 starts in Juz 30, Rub 7 of 8 (Rub 8 starts mid-page at 100:9).
+    expect(pageMeta(600).rubId, 239);
+    expect(pageMeta(600).rubJuzId, 30);
+    expect(pageMeta(600).rubInJuz, 7);
 
     expect(pageMeta(604).rubId, 240);
     expect(pageMeta(604).rubJuzId, 30);
