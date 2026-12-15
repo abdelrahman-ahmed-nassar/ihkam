@@ -355,6 +355,20 @@ class _MushafPageState extends State<MushafPage> {
                   style: TextStyle(
                     fontFamily: _pageData.pageFont,
                     package: 'qcf_quran',
+                    shadows: [
+                      Shadow(
+                        color: widget.theme.verseTextColor.withValues(
+                          alpha: 0.4,
+                        ),
+                        offset: const Offset(0.25, 0),
+                      ),
+                      Shadow(
+                        color: widget.theme.verseTextColor.withValues(
+                          alpha: 0.4,
+                        ),
+                        offset: const Offset(0, 0.25),
+                      ),
+                    ],
                     fontSize: isPortrait
                         ? baseFontSize
                         : (widget.pageNumber == 1 || widget.pageNumber == 2)

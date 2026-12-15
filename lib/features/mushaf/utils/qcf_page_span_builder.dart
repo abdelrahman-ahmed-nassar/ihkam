@@ -208,6 +208,7 @@ class QcfPageData {
           fontFamily: pageData.pageFont,
           package: 'qcf_quran',
           color: theme.verseNumberColor,
+          shadows: const [],
           // Inherit the parent line height when highlighted so the background
           // band matches surrounding words without top/bottom white notches.
           height:
