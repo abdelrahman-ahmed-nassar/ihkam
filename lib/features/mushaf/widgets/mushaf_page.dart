@@ -411,7 +411,7 @@ class MushafDottedUnderlinePainter extends CustomPainter {
 
     for (final segment in segments) {
       paint.color = segment.color;
-      final y = segment.rect.bottom - 5.0;
+      final y = segment.rect.bottom - 8.0;
       for (var x = segment.rect.left + dotRadius;
           x <= segment.rect.right - dotRadius;
           x += dotSpacing) {
