@@ -25,6 +25,7 @@ class QcfPageVerse {
   final bool isFirstVerseOnPage;
   final List<String> tokens;
   final String verseNumberQcf;
+  final bool hasTrailingNewline;
 
   const QcfPageVerse({
     required this.surah,
@@ -33,6 +34,7 @@ class QcfPageVerse {
     required this.isFirstVerseOnPage,
     required this.tokens,
     required this.verseNumberQcf,
+    this.hasTrailingNewline = false,
   });
 }
 
@@ -62,7 +64,17 @@ class QcfPageData {
       final end = int.parse(r['end'].toString());
 
       for (int v = start; v <= end; v++) {
-        final qcfText = getVerseQCF(surah, v, verseEndSymbol: false);
+        final rawQcf = getVerseQCF(surah, v, verseEndSymbol: true);
+        final hasTrailingNewline = rawQcf.endsWith('\n');
+        final withoutNewline = hasTrailingNewline
+            ? rawQcf.substring(0, rawQcf.length - 1)
+            : rawQcf;
+        final verseNumberQcf = withoutNewline.isNotEmpty
+            ? withoutNewline.substring(withoutNewline.length - 1)
+            : '';
+        final qcfText = withoutNewline.isNotEmpty
+            ? withoutNewline.substring(0, withoutNewline.length - 1)
+            : '';
         final tokens = <String>[
           for (final rune in qcfText.runes) String.fromCharCode(rune),
         ];
@@ -73,7 +85,8 @@ class QcfPageData {
             showHeaderAndBasmala: v == start && v == 1,
             isFirstVerseOnPage: r == ranges.first && v == firstStart,
             tokens: tokens,
-            verseNumberQcf: getVerseNumberQCF(surah, v),
+            verseNumberQcf: verseNumberQcf,
+            hasTrailingNewline: hasTrailingNewline,
           ),
         );
       }
@@ -114,7 +127,10 @@ class QcfPageData {
     offset += 1;
   }
 
-  for (final verse in pageData.verses) {
+  for (var i = 0; i < pageData.verses.length; i++) {
+    final verse = pageData.verses[i];
+    final nextVerse =
+        i + 1 < pageData.verses.length ? pageData.verses[i + 1] : null;
     if (verse.showHeaderAndBasmala) {
       if (theme.showHeader) {
         spans.add(
@@ -233,6 +249,16 @@ class QcfPageData {
         ),
       ),
     );
+
+    // qcfData encodes a trailing '\n' after the ayah marker when a Mushaf line
+    // ends on that marker. Skip it at page end or right before a surah header
+    // (which already renders as a full-width WidgetSpan).
+    final nextHasHeader =
+        nextVerse != null && nextVerse.showHeaderAndBasmala && theme.showHeader;
+    if (verse.hasTrailingNewline && nextVerse != null && !nextHasHeader) {
+      spans.add(const TextSpan(text: '\n'));
+      offset += 1;
+    }
   }
 
   return (

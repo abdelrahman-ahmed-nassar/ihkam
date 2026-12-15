@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ihkam/features/mushaf/utils/qcf_page_span_builder.dart';
+import 'package:qcf_quran/qcf_quran.dart';
+
+void main() {
+  testWidgets(
+    'buildQcfPageSpans preserves trailing newlines after ayah markers and keeps offsets aligned',
+    (tester) async {
+      late ({
+        List<InlineSpan> spans,
+        List<WordSpanEntry> wordEntries,
+        List<WordSpanEntry> verseEndEntries,
+      }) built;
+
+      final pageData = QcfPageData.forPage(194);
+      final v41 = pageData.verses.firstWhere((v) => v.surah == 9 && v.verse == 41);
+      final v43 = pageData.verses.firstWhere((v) => v.surah == 9 && v.verse == 43);
+      expect(v41.hasTrailingNewline, isTrue);
+      expect(v43.hasTrailingNewline, isTrue);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              built = buildQcfPageSpans(
+                context: context,
+                pageData: pageData,
+                theme: const QcfThemeData(),
+                sp: 1.0,
+                h: 1.0,
+                wordHighlightStyle: (_) => null,
+                verseEndHighlightStyle: (_, _, _) => null,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      final plainText = TextSpan(children: built.spans).toPlainText();
+
+      // Verify the newline appears immediately after verse 41 and 43 markers.
+      final v41End = built.verseEndEntries.firstWhere(
+        (e) => e.position.surah == 9 && e.position.verse == 41,
+      );
+      expect(plainText[v41End.endOffset], '\n');
+
+      final v43End = built.verseEndEntries.firstWhere(
+        (e) => e.position.surah == 9 && e.position.verse == 43,
+      );
+      expect(plainText[v43End.endOffset], '\n');
+
+      // Verify all word and verse-end offsets still match the flattened text.
+      for (final entry in built.wordEntries) {
+        final slice = plainText.substring(entry.startOffset, entry.endOffset);
+        expect(slice.trim(), isNotEmpty);
+        expect(slice, isNot('\n'));
+      }
+      for (final entry in built.verseEndEntries) {
+        final slice = plainText.substring(entry.startOffset, entry.endOffset);
+        expect(slice, isNotEmpty);
+        expect(slice, isNot('\n'));
+      }
+    },
+  );
+
+  testWidgets(
+    'buildQcfPageSpans skips trailing newline on last verse of page and before surah header',
+    (tester) async {
+      // Page 341 ends with 22:78 which has a trailing '\n' in qcfData.
+      final page341 = QcfPageData.forPage(341);
+      expect(page341.verses.last.hasTrailingNewline, isTrue);
+
+      // Page 577 has 74:56 (trailing '\n') right before 75:1 (surah header).
+      final page577 = QcfPageData.forPage(577);
+      final v74_56 = page577.verses.firstWhere(
+        (v) => v.surah == 74 && v.verse == 56,
+      );
+      expect(v74_56.hasTrailingNewline, isTrue);
+
+      late List<InlineSpan> spans341;
+      late ({
+        List<InlineSpan> spans,
+        List<WordSpanEntry> wordEntries,
+        List<WordSpanEntry> verseEndEntries,
+      }) built577;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              spans341 = buildQcfPageSpans(
+                context: context,
+                pageData: page341,
+                theme: const QcfThemeData(),
+                sp: 1.0,
+                h: 1.0,
+                wordHighlightStyle: (_) => null,
+                verseEndHighlightStyle: (_, _, _) => null,
+              ).spans;
+              built577 = buildQcfPageSpans(
+                context: context,
+                pageData: page577,
+                theme: const QcfThemeData(),
+                sp: 1.0,
+                h: 1.0,
+                wordHighlightStyle: (_) => null,
+                verseEndHighlightStyle: (_, _, _) => null,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(TextSpan(children: spans341).toPlainText().endsWith('\n'), isFalse);
+
+      final v74End = built577.verseEndEntries.firstWhere(
+        (e) => e.position.surah == 74 && e.position.verse == 56,
+      );
+      final plain577 = TextSpan(children: built577.spans).toPlainText();
+      // Next character is the placeholder '\uFFFC' for HeaderWidget, not '\n'.
+      expect(plain577[v74End.endOffset], isNot('\n'));
+    },
+  );
+}
