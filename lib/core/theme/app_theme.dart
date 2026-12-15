@@ -4,6 +4,8 @@ import 'app_colors.dart';
 
 /// Centralized Material theme builder for Ihkam.
 abstract final class AppTheme {
+  static const String uiFontFamily = 'IBMPlexSansArabic';
+
   static ThemeData fromPalette(AppPalette palette) {
     final isDark = palette.isDark;
     final colorScheme = isDark
@@ -22,6 +24,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: uiFontFamily,
       brightness: palette.brightness,
       scaffoldBackgroundColor: palette.paperBg,
       colorScheme: colorScheme,
@@ -32,6 +35,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
+          fontFamily: uiFontFamily,
           color: palette.ink,
           fontSize: 20,
           fontWeight: FontWeight.w700,
@@ -46,11 +50,13 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: palette.paperBg,
         titleTextStyle: TextStyle(
+          fontFamily: uiFontFamily,
           color: palette.ink,
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: uiFontFamily,
           color: palette.ink,
           fontSize: 15,
         ),
