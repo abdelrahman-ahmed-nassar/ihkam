@@ -72,6 +72,7 @@ flutter:
   assets:
     - assets/mutashabihat/phrases.json
     - assets/mutashabihat/phrase_verses.json
+    - assets/mutashabihat/similar_ayahs.json
 
   fonts:
     - family: IBMPlexSansArabic

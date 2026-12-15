@@ -1077,7 +1077,9 @@ void main() {
     await tester.tap(find.text('المتشابهات'));
     await tester.pumpAndSettle();
 
-    // Filter by Surah Al-Baqarah using the shared SurahFilterChip.
+    // Filter to shared phrases and Surah Al-Baqarah.
+    await tester.tap(find.text('العبارات المشتركة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('السورة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('٢. البقرة'));
@@ -1094,9 +1096,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Tap the first matching ayah in Al-Baqarah to jump to its page and
-    // open its ayah modal on the المتشابهات tab.
-    final baqarahAyah = find.textContaining('البقرة • آية');
+    // Tap the first matching ayah in Al-Baqarah inside the bottom sheet.
+    final baqarahAyah = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.textContaining('البقرة • آية'),
+    );
     expect(baqarahAyah, findsWidgets);
     await tester.tap(baqarahAyah.first);
     await tester.pumpAndSettle();
@@ -1239,6 +1243,136 @@ void main() {
     expect(find.text('المائدة • آية ٣٥'), findsOneWidget);
     expect(find.text('التوبة • آية ١٤'), findsOneWidget);
     expect(find.text('عرض أقل'), findsOneWidget);
+  });
+
+  test('MutashabihatRepository.getSimilarAyahs loads bundled similar_ayahs.json', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final similar = await MutashabihatRepository.instance.getSimilarAyahs(2, 3);
+    expect(similar, isNotEmpty);
+    expect(similar.first.surah, 42);
+    expect(similar.first.verse, 38);
+    expect(similar.first.score, 52);
+    expect(similar.first.matchedRanges, isNotEmpty);
+  });
+
+  testWidgets('AyahMutashabihatTab displays phrases and similar ayahs in one tab', (
+    tester,
+  ) async {
+    final repo = MutashabihatRepository.withMaps(
+      phrases: {
+        'p1': {
+          'surahs': 2,
+          'ayahs': 2,
+          'count': 2,
+          'ayah': {
+            '2:3': [[1, 2]],
+            '2:4': [[1, 2]],
+          },
+        },
+      },
+      phraseVerses: {
+        '2:3': ['p1'],
+      },
+      similarAyahs: {
+        '2:3': [
+          {
+            'key': '8:3',
+            'surah': 8,
+            'verse': 3,
+            'sources': ['qul_similar', 'huffaz'],
+            'score': 63,
+            'coveragePct': 83,
+            'matchedRanges': [[2, 6]],
+          },
+        ],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Directionality(
+            textDirection: TextDirection.rtl,
+            child: AyahMutashabihatTab(
+              surah: 2,
+              verse: 3,
+              repository: repo,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('الموضع الأول'), findsOneWidget);
+    expect(find.text('البقرة • آية ٤'), findsOneWidget);
+    expect(find.text('آيات قريبة ومواضع التباس'), findsOneWidget);
+    expect(find.text('الأنفال • آية ٣'), findsOneWidget);
+  });
+
+  test('MutashabihatRepository.getAllSimilarAyahs loads bundled similar_ayahs.json', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final groups = await MutashabihatRepository.instance.getAllSimilarAyahs();
+    expect(groups, hasLength(1570));
+    expect(groups.first.matches, isNotEmpty);
+  });
+
+  testWidgets('MutashabihatListPage shows and filters both phrases and similar ayahs', (
+    tester,
+  ) async {
+    final repo = MutashabihatRepository.withMaps(
+      phrases: {
+        'p1': {
+          'surahs': 2,
+          'ayahs': 2,
+          'count': 2,
+          'source': {'key': '2:3', 'from': 1, 'to': 2},
+          'ayah': {
+            '2:3': [[1, 2]],
+            '2:4': [[1, 2]],
+          },
+        },
+      },
+      phraseVerses: {
+        '2:3': ['p1'],
+      },
+      similarAyahs: {
+        '42:38': [
+          {
+            'key': '2:3',
+            'surah': 2,
+            'verse': 3,
+            'sources': ['qul_similar', 'huffaz'],
+            'score': 52,
+            'coveragePct': 45,
+            'matchedRanges': [[1, 2]],
+          },
+        ],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: MutashabihatListPage(repository: repo)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('٢ آيات • ٢ سور'), findsOneWidget);
+    expect(find.text('١ آيات قريبة'), findsOneWidget);
+    expect(find.text('الشورى • آية ٣٨'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('آيات قريبة'));
+    await tester.tap(find.text('آيات قريبة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('٢ آيات • ٢ سور'), findsNothing);
+    expect(find.text('١ آيات قريبة'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('العبارات المشتركة'));
+    await tester.tap(find.text('العبارات المشتركة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('٢ آيات • ٢ سور'), findsOneWidget);
+    expect(find.text('١ آيات قريبة'), findsNothing);
   });
 
   testWidgets('opens AboutPage from bottom of sidebar drawer', (tester) async {

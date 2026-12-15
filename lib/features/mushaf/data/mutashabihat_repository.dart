@@ -21,6 +21,53 @@ class MutashabihatMatch {
   });
 }
 
+/// A near-similar or Huffaz-confusable ayah entry from `similar_ayahs.json`.
+@immutable
+class SimilarAyahMatch {
+  final int surah;
+  final int verse;
+  final int? endVerse;
+  final List<String> sources;
+  final int? score;
+  final int? coveragePct;
+  final List<WordIndexRange> matchedRanges;
+  final int? ctx;
+
+  const SimilarAyahMatch({
+    required this.surah,
+    required this.verse,
+    this.endVerse,
+    required this.sources,
+    this.score,
+    this.coveragePct,
+    required this.matchedRanges,
+    this.ctx,
+  });
+
+  bool get isHuffaz => sources.contains('huffaz');
+}
+
+/// A source ayah and all of its near-similar / Huffaz-confusable matches for
+/// the global Mutashabihat index.
+@immutable
+class SimilarAyahGlobalGroup {
+  final int surah;
+  final int verse;
+  final List<SimilarAyahMatch> matches;
+  final Set<int> surahIds;
+  final String normalizedSearchText;
+
+  const SimilarAyahGlobalGroup({
+    required this.surah,
+    required this.verse,
+    required this.matches,
+    required this.surahIds,
+    required this.normalizedSearchText,
+  });
+
+  bool get hasHuffaz => matches.any((m) => m.isHuffaz);
+}
+
 /// A shared Quranic phrase and all other ayahs where it appears.
 @immutable
 class MutashabihatPhrase {
@@ -74,9 +121,13 @@ class MutashabihatGlobalPhrase {
 class MutashabihatRepository {
   static const phrasesAssetPath = 'assets/mutashabihat/phrases.json';
   static const phraseVersesAssetPath = 'assets/mutashabihat/phrase_verses.json';
+  static const similarAyahsAssetPath = 'assets/mutashabihat/similar_ayahs.json';
 
   Map<String, dynamic>? _phrases;
   Map<String, dynamic>? _phraseVerses;
+  Map<String, dynamic>? _similarAyahs;
+  List<MutashabihatGlobalPhrase>? _cachedAllPhrases;
+  List<SimilarAyahGlobalGroup>? _cachedAllSimilarGroups;
   Future<void>? _loadingFuture;
 
   MutashabihatRepository._();
@@ -87,11 +138,15 @@ class MutashabihatRepository {
   MutashabihatRepository.withMaps({
     required Map<String, dynamic> phrases,
     required Map<String, dynamic> phraseVerses,
+    Map<String, dynamic>? similarAyahs,
   })  : _phrases = phrases,
-        _phraseVerses = phraseVerses;
+        _phraseVerses = phraseVerses,
+        _similarAyahs = similarAyahs ?? const {};
 
   Future<void> _ensureLoaded() {
-    if (_phrases != null && _phraseVerses != null) return Future.value();
+    if (_phrases != null && _phraseVerses != null && _similarAyahs != null) {
+      return Future.value();
+    }
     return _loadingFuture ??= _loadAssets();
   }
 
@@ -100,13 +155,16 @@ class MutashabihatRepository {
       final results = await Future.wait([
         rootBundle.loadString(phrasesAssetPath),
         rootBundle.loadString(phraseVersesAssetPath),
+        rootBundle.loadString(similarAyahsAssetPath).catchError((_) => '{}'),
       ]);
       _phrases = jsonDecode(results[0]) as Map<String, dynamic>;
       _phraseVerses = jsonDecode(results[1]) as Map<String, dynamic>;
+      _similarAyahs = jsonDecode(results[2]) as Map<String, dynamic>;
     } catch (_) {
       // Assets not bundled yet; fail gracefully with empty data.
       _phrases = const {};
       _phraseVerses = const {};
+      _similarAyahs = const {};
     } finally {
       _loadingFuture = null;
     }
@@ -179,9 +237,88 @@ class MutashabihatRepository {
     return result;
   }
 
+  /// Returns near-similar and Huffaz-confusable ayahs for `(surah, verse)`
+  /// from `similar_ayahs.json`.
+  Future<List<SimilarAyahMatch>> getSimilarAyahs(int surah, int verse) async {
+    await _ensureLoaded();
+    final similarAyahs = _similarAyahs;
+    if (similarAyahs == null) return const [];
+    return _parseSimilarMatches(similarAyahs['$surah:$verse']);
+  }
+
+  /// Returns all near-similar / Huffaz-confusable ayah groups from
+  /// `similar_ayahs.json`, sorted in Mushaf order.
+  Future<List<SimilarAyahGlobalGroup>> getAllSimilarAyahs() async {
+    if (_cachedAllSimilarGroups != null) return _cachedAllSimilarGroups!;
+    await _ensureLoaded();
+    final similarAyahs = _similarAyahs;
+    if (similarAyahs == null || similarAyahs.isEmpty) return const [];
+
+    final result = <SimilarAyahGlobalGroup>[];
+    for (final entry in similarAyahs.entries) {
+      final parts = entry.key.split(':');
+      if (parts.length != 2) continue;
+      final surah = int.tryParse(parts[0]);
+      final verse = int.tryParse(parts[1]);
+      if (surah == null || verse == null) continue;
+
+      final matches = _parseSimilarMatches(entry.value);
+      if (matches.isEmpty) continue;
+
+      final surahIds = <int>{surah, for (final m in matches) m.surah};
+      final text = getVerse(surah, verse, verseEndSymbol: false);
+      result.add(
+        SimilarAyahGlobalGroup(
+          surah: surah,
+          verse: verse,
+          matches: matches,
+          surahIds: surahIds,
+          normalizedSearchText: normalizeArabicForSearch(text),
+        ),
+      );
+    }
+
+    result.sort((a, b) {
+      final sCmp = a.surah.compareTo(b.surah);
+      return sCmp != 0 ? sCmp : a.verse.compareTo(b.verse);
+    });
+    return _cachedAllSimilarGroups = List.unmodifiable(result);
+  }
+
+  static List<SimilarAyahMatch> _parseSimilarMatches(Object? rawList) {
+    if (rawList is! List || rawList.isEmpty) return const [];
+    final result = <SimilarAyahMatch>[];
+    for (final item in rawList) {
+      if (item is! Map<String, dynamic>) continue;
+      final mSurah = (item['surah'] as num?)?.toInt();
+      final mVerse = (item['verse'] as num?)?.toInt();
+      if (mSurah == null || mVerse == null) continue;
+
+      final rawSources = item['sources'];
+      final sources = rawSources is List
+          ? rawSources.map((e) => e.toString()).toList()
+          : const <String>[];
+
+      result.add(
+        SimilarAyahMatch(
+          surah: mSurah,
+          verse: mVerse,
+          endVerse: (item['endVerse'] as num?)?.toInt(),
+          sources: sources,
+          score: (item['score'] as num?)?.toInt(),
+          coveragePct: (item['coveragePct'] as num?)?.toInt(),
+          matchedRanges: _parseRanges(item['matchedRanges']),
+          ctx: (item['ctx'] as num?)?.toInt(),
+        ),
+      );
+    }
+    return result;
+  }
+
   /// Returns all shared Mutashabihat phrases from `phrases.json`, sorted by
   /// source ayah order.
   Future<List<MutashabihatGlobalPhrase>> getAll() async {
+    if (_cachedAllPhrases != null) return _cachedAllPhrases!;
     await _ensureLoaded();
     final phrases = _phrases;
     if (phrases == null || phrases.isEmpty) return const [];
@@ -270,7 +407,7 @@ class MutashabihatRepository {
       if (vCmp != 0) return vCmp;
       return a.sourceRanges.first.start.compareTo(b.sourceRanges.first.start);
     });
-    return result;
+    return _cachedAllPhrases = List.unmodifiable(result);
   }
 
   static String _extractPhraseSearchText(

@@ -29,7 +29,9 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
 
   late final MutashabihatRepository _repository;
   List<MutashabihatPhrase> _phrases = const [];
+  List<SimilarAyahMatch> _similarAyahs = const [];
   final Set<String> _expandedPhraseIds = {};
+  bool _similarExpanded = false;
   bool _loading = true;
 
   @override
@@ -40,10 +42,15 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
   }
 
   Future<void> _load() async {
-    final items = await _repository.getForAyah(widget.surah, widget.verse);
+    final phrasesFuture = _repository.getForAyah(widget.surah, widget.verse);
+    final similarFuture =
+        _repository.getSimilarAyahs(widget.surah, widget.verse);
+    final phrases = await phrasesFuture;
+    final similar = await similarFuture;
     if (!mounted) return;
     setState(() {
-      _phrases = items;
+      _phrases = phrases;
+      _similarAyahs = similar;
       _loading = false;
     });
   }
@@ -57,7 +64,7 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
       );
     }
 
-    if (_phrases.isEmpty) {
+    if (_phrases.isEmpty && _similarAyahs.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -76,12 +83,17 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
 
     final highlightColor = ObservationType.mutashabihat.markerColor;
     final currentPage = getPageNumber(widget.surah, widget.verse);
+    final hasSimilar = _similarAyahs.isNotEmpty;
+    final totalSections = _phrases.length + (hasSimilar ? 1 : 0);
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-      itemCount: _phrases.length,
+      itemCount: totalSections,
       separatorBuilder: (_, _) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
+        if (index == _phrases.length) {
+          return _buildSimilarAyahsSection(context, palette, highlightColor);
+        }
         final phrase = _phrases[index];
         final ayahCountLabel = convertToArabicNumber('${phrase.ayahCount}');
         final surahCountLabel = convertToArabicNumber('${phrase.surahCount}');
@@ -90,8 +102,6 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
         final visibleMatches = (hasMore && !isExpanded)
             ? phrase.matches.take(_previewLimit).toList()
             : phrase.matches;
-        final totalMatchesLabel =
-            convertToArabicNumber('${phrase.matches.length}');
 
         return Container(
           padding: const EdgeInsets.all(12),
@@ -159,54 +169,115 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
               Divider(color: palette.borderSubtle, height: 18),
               for (final match in visibleMatches) ...[
                 _MutashabihatMatchCard(
-                  match: match,
+                  surah: match.surah,
+                  verse: match.verse,
+                  ranges: match.ranges,
                   highlightColor: highlightColor,
-                  onTap: () => Navigator.of(context).pop((
-                    pageNumber: getPageNumber(match.surah, match.verse),
-                    surah: match.surah,
-                    verse: match.verse,
-                  )),
+                  onTap: () => _jumpToAyah(context, match.surah, match.verse),
                 ),
                 const SizedBox(height: 8),
               ],
               if (hasMore)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: palette.accentGreen,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                    ),
-                    icon: Icon(
-                      isExpanded ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                    ),
-                    label: Text(
-                      isExpanded
-                          ? 'عرض أقل'
-                          : 'عرض الكل ($totalMatchesLabel)',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    onPressed: () => setState(() {
-                      if (isExpanded) {
-                        _expandedPhraseIds.remove(phrase.id);
-                      } else {
-                        _expandedPhraseIds.add(phrase.id);
-                      }
-                    }),
-                  ),
+                _ExpandMatchesButton(
+                  expanded: isExpanded,
+                  totalCount: phrase.matches.length,
+                  onPressed: () => setState(() {
+                    if (isExpanded) {
+                      _expandedPhraseIds.remove(phrase.id);
+                    } else {
+                      _expandedPhraseIds.add(phrase.id);
+                    }
+                  }),
                 ),
             ],
           ),
         );
       },
     );
+  }
+
+  Widget _buildSimilarAyahsSection(
+    BuildContext context,
+    AppPalette palette,
+    Color highlightColor,
+  ) {
+    final hasMore = _similarAyahs.length > _previewLimit;
+    final visible = (hasMore && !_similarExpanded)
+        ? _similarAyahs.take(_previewLimit).toList()
+        : _similarAyahs;
+    final countLabel = convertToArabicNumber('${_similarAyahs.length}');
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.paperBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'آيات قريبة ومواضع التباس',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: highlightColor,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$countLabel آيات',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: ObservationType.mutashabihat.swatchColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Divider(color: palette.borderSubtle, height: 18),
+          for (final match in visible) ...[
+            _MutashabihatMatchCard(
+              surah: match.surah,
+              verse: match.verse,
+              endVerse: match.endVerse,
+              ranges: match.matchedRanges,
+              highlightColor: highlightColor,
+              onTap: () => _jumpToAyah(context, match.surah, match.verse),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (hasMore)
+            _ExpandMatchesButton(
+              expanded: _similarExpanded,
+              totalCount: _similarAyahs.length,
+              onPressed: () =>
+                  setState(() => _similarExpanded = !_similarExpanded),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _jumpToAyah(BuildContext context, int surah, int verse) {
+    Navigator.of(context).pop((
+      pageNumber: getPageNumber(surah, verse),
+      surah: surah,
+      verse: verse,
+    ));
   }
 }
 
@@ -227,13 +298,52 @@ String _ordinalMawdiLabel(int index) {
   return 'الموضع ${convertToArabicNumber('${index + 1}')}';
 }
 
+class _ExpandMatchesButton extends StatelessWidget {
+  final bool expanded;
+  final int totalCount;
+  final VoidCallback onPressed;
+
+  const _ExpandMatchesButton({
+    required this.expanded,
+    required this.totalCount,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final totalLabel = convertToArabicNumber('$totalCount');
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: palette.accentGreen,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        ),
+        icon: Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 18),
+        label: Text(
+          expanded ? 'عرض أقل' : 'عرض الكل ($totalLabel)',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
 class _MutashabihatMatchCard extends StatelessWidget {
-  final MutashabihatMatch match;
+  final int surah;
+  final int verse;
+  final int? endVerse;
+  final List<WordIndexRange> ranges;
   final Color highlightColor;
   final VoidCallback onTap;
 
   const _MutashabihatMatchCard({
-    required this.match,
+    required this.surah,
+    required this.verse,
+    this.endVerse,
+    required this.ranges,
     required this.highlightColor,
     required this.onTap,
   });
@@ -241,9 +351,11 @@ class _MutashabihatMatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final surahName = getSurahNameArabic(match.surah);
-    final verseLabel = convertToArabicNumber('${match.verse}');
-    final matchPage = getPageNumber(match.surah, match.verse);
+    final surahName = getSurahNameArabic(surah);
+    final verseLabel = endVerse != null
+        ? '${convertToArabicNumber('$verse')}-${convertToArabicNumber('$endVerse')}'
+        : convertToArabicNumber('$verse');
+    final matchPage = getPageNumber(surah, verse);
 
     return Material(
       color: palette.cardBg,
@@ -278,9 +390,9 @@ class _MutashabihatMatchCard extends StatelessWidget {
               Text.rich(
                 TextSpan(
                   children: buildHighlightedAyahSpans(
-                    surah: match.surah,
-                    verse: match.verse,
-                    highlightRanges: match.ranges,
+                    surah: surah,
+                    verse: verse,
+                    highlightRanges: ranges,
                     highlightColor: highlightColor,
                   ),
                 ),

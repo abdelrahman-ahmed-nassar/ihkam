@@ -94,7 +94,8 @@ class AboutPage extends StatelessWidget {
             const _SourceTile(
               title: 'بيانات المتشابهات',
               subtitle:
-                  'Mutashabihat ul Quran عبر المكتبة الشاملة للقرآن الكريم (QUL) من Tarteel AI:\nqul.tarteel.ai/resources/mutashabihat/mutashabihat-ul-quran',
+                  '• Mutashabihat ul Quran وبيانات تشابه الآيات عبر المكتبة الشاملة للقرآن الكريم (QUL) من Tarteel AI:\nqul.tarteel.ai/resources/mutashabihat/mutashabihat-ul-quran\n'
+                  '• بيانات متشابهات الحفاظ (مبنية على عمل القارئ إدريس العاصم رحمه الله) من إعداد Waqar Ahmed:\ngithub.com/Waqar144/Quran_Mutashabihat_Data',
             ),
             const SizedBox(height: 10),
             const _SourceTile(
