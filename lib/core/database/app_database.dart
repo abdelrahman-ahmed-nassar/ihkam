@@ -6,7 +6,7 @@ import '../quran/quran_metadata.dart';
 /// Central SQLite connection manager and schema lifecycle for the app.
 class AppDatabase {
   static const dbName = 'ihkam.db';
-  static const dbVersion = 9;
+  static const dbVersion = 8;
   static const tableObservations = 'observations';
   static const tableMutashabihatGroups = 'mutashabihat_groups';
   static const tableMutashabihatGroupItems = 'mutashabihat_group_items';
@@ -52,7 +52,6 @@ class AppDatabase {
               end_global_ayah INTEGER NOT NULL,
               category TEXT NOT NULL,
               note TEXT,
-              mutashabihat_group_id INTEGER,
               created_at TEXT NOT NULL
             )
           ''');
@@ -69,10 +68,6 @@ class AppDatabase {
           await db.execute(
             'CREATE INDEX idx_observations_surah '
             'ON $tableObservations(start_surah)',
-          );
-          await db.execute(
-            'CREATE INDEX idx_observations_mutashabihat_group '
-            'ON $tableObservations(mutashabihat_group_id)',
           );
           await _createMutashabihatGroupTables(db);
           await _createTadabburTable(db);
@@ -153,52 +148,7 @@ class AppDatabase {
             await _createBookmarksTable(db);
           }
           if (oldVersion < 8) {
-            await db.execute(
-              'ALTER TABLE $tableObservations '
-              'ADD COLUMN mutashabihat_group_id INTEGER',
-            );
-            await db.execute(
-              'CREATE INDEX IF NOT EXISTS idx_observations_mutashabihat_group '
-              'ON $tableObservations(mutashabihat_group_id)',
-            );
-          }
-          if (oldVersion < 9) {
             await _createMutashabihatGroupTables(db);
-            // Migrate any existing v8 mutashabihat_group_id groups.
-            final legacyRows = await db.query(
-              tableObservations,
-              columns: [
-                'id',
-                'start_surah',
-                'start_verse',
-                'mutashabihat_group_id',
-                'created_at',
-              ],
-              where: 'mutashabihat_group_id IS NOT NULL',
-              orderBy: 'start_global_ayah ASC, id ASC',
-            );
-            final byLegacyId = <int, List<Map<String, Object?>>>{};
-            for (final row in legacyRows) {
-              final gId = row['mutashabihat_group_id'] as int?;
-              if (gId != null) (byLegacyId[gId] ??= []).add(row);
-            }
-            for (final entry in byLegacyId.entries) {
-              final first = entry.value.first;
-              final newGroupId = await db.insert(tableMutashabihatGroups, {
-                'name': 'متشابهة ${first['start_surah']}:${first['start_verse']}',
-                'created_at': first['created_at'] as String,
-              });
-              for (final row in entry.value) {
-                await db.insert(
-                  tableMutashabihatGroupItems,
-                  {
-                    'group_id': newGroupId,
-                    'observation_id': row['id'] as int,
-                  },
-                  conflictAlgorithm: ConflictAlgorithm.ignore,
-                );
-              }
-            }
           }
         },
       );
