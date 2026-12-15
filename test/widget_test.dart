@@ -733,7 +733,7 @@ void main() {
 
     await tester.tap(find.text('التفسير'));
     await tester.pumpAndSettle();
-    expect(find.text('قريباً'), findsOneWidget);
+    expect(find.text('التفسير الميسر'), findsOneWidget);
   });
 
   testWidgets('editing or deleting observation from ayah modal refreshes list', (

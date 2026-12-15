@@ -10,6 +10,7 @@ import '../../memorization/utils/observation_text_helper.dart';
 import '../../memorization/widgets/observation_action_sheet.dart';
 import 'ayah_mutashabihat_tab.dart';
 import 'ayah_tadabbur_tab.dart';
+import 'ayah_tafsir_tab.dart';
 
 /// Shows a modal bottom sheet for the tapped ayah with 4 tabs:
 /// observations in the ayah, Tafsir, Mutashabihat, and Tadabbur.
@@ -171,10 +172,7 @@ class _AyahDetailContent extends StatelessWidget {
                         onUpdateObservation: onUpdateObservation,
                         onDeleteObservation: onDeleteObservation,
                       ),
-                      const _ComingSoonTab(
-                        icon: Icons.menu_book_outlined,
-                        title: 'التفسير',
-                      ),
+                      AyahTafsirTab(surah: surah, verse: verse),
                       AyahMutashabihatTab(surah: surah, verse: verse),
                       AyahTadabburTab(surah: surah, verse: verse),
                     ],
@@ -347,46 +345,6 @@ class _AyahObservationCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ComingSoonTab extends StatelessWidget {
-  final IconData icon;
-  final String title;
-
-  const _ComingSoonTab({
-    required this.icon,
-    required this.title,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 36, color: palette.mutedInk),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: palette.ink,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'قريباً',
-            style: TextStyle(
-              fontSize: 14,
-              color: palette.mutedInk,
-            ),
-          ),
-        ],
       ),
     );
   }

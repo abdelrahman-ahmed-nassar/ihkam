@@ -96,6 +96,12 @@ class AboutPage extends StatelessWidget {
               subtitle:
                   'Mutashabihat ul Quran عبر المكتبة الشاملة للقرآن الكريم (QUL) من Tarteel AI:\nqul.tarteel.ai/resources/mutashabihat/mutashabihat-ul-quran',
             ),
+            const SizedBox(height: 10),
+            const _SourceTile(
+              title: 'التفاسير',
+              subtitle:
+                  'التفاسير المعروضة متاحة مجانًا عبر Al Quran Cloud، ومنها التفسير الميسر الصادر عن مجمع الملك فهد لطباعة المصحف الشريف، وتفسير الطبري (جامع البيان) وغيره عبر واجهة Quran.com. تُنسب كل نسخة إلى مؤلفها كما يرد اسمها.',
+            ),
           ],
         ),
       ),
