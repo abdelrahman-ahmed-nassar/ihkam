@@ -3,17 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إحكام — تطبيق مراجعة وحفظ القرآن الكريم</title>
-  <meta name="description" content="إحكام تطبيق أوفلاين لمراجعة حفظ القرآن الكريم عبر مصحف كامل، ملاحظات على مستوى الكلمة والآية، بطاقات استذكار، وإحصائيات تقدم." />
+  <title>إحكام — تطبيق مراجعة وإتقان حفظ القرآن الكريم</title>
+  <meta name="description" content="إحكام تطبيق هادئ لمراجعة وإتقان حفظ القرآن الكريم دون اتصال بالإنترنت: مصحف كامل، ملاحظات على مستوى الكلمة، متشابهات، تدبر، بطاقات استذكار، وإحصائيات تقدم." />
   <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    @font-face {
+      font-family: "QUL003";
+      src: url("fonts/QUL003.woff2") format("woff2");
+      font-display: swap;
+    }
     :root {
       --paper-bg: #FCF7EE;
+      --paper-elevated: #F7F1E6;
       --card-bg: #F3EDE2;
       --ink: #4A4239;
       --muted-ink: #7D7469;
       --accent-green: #5D6D36;
+      --accent-green-hover: #4E5C2C;
+      --accent-green-soft: rgba(93, 109, 54, 0.1);
       --border-subtle: #DCD3C4;
+      --border-strong: #C9BEAB;
+      --shadow-soft: 0 14px 36px rgba(74, 66, 57, 0.08);
+      --shadow-phone: 0 24px 56px rgba(74, 66, 57, 0.14);
+
+      /* Observation category colors matching the app */
+      --obs-mistake: #D32F2F;
+      --obs-mistake-bg: rgba(211, 47, 47, 0.14);
+      --obs-hesitation: #1976D2;
+      --obs-hesitation-bg: rgba(25, 118, 210, 0.14);
+      --obs-tajweed: #F57C00;
+      --obs-tajweed-bg: rgba(245, 124, 0, 0.15);
+      --obs-mutashabihat: #7B1FA2;
+      --obs-mutashabihat-bg: rgba(123, 31, 162, 0.14);
     }
 
     * {
@@ -22,88 +46,185 @@
       padding: 0;
     }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Geeza Pro", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
-      background-color: var(--paper-bg);
-      color: var(--ink);
-      line-height: 1.7;
+    html {
+      scroll-behavior: smooth;
     }
+
+    body {
+      font-family: "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Geeza Pro", "Segoe UI", Tahoma, Arial, sans-serif;
+      background-color: var(--paper-bg);
+      background-image:
+        radial-gradient(circle at 18% 8%, rgba(93, 109, 54, 0.045) 0%, transparent 45%),
+        radial-gradient(circle at 85% 32%, rgba(201, 190, 171, 0.14) 0%, transparent 42%);
+      color: var(--ink);
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; }
 
     .container {
-      max-width: 880px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 48px 20px 64px;
+      padding: 0 24px;
     }
 
-    header {
-      text-align: center;
-      padding-bottom: 40px;
+    /* Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(252, 247, 238, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border-subtle);
     }
 
-    .app-icon {
-      width: 112px;
-      height: 112px;
-      border-radius: 24px;
-      box-shadow: 0 10px 28px rgba(74, 66, 57, 0.14);
-      margin-bottom: 20px;
-    }
-
-    h1 {
-      font-size: 2.4rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      margin-bottom: 8px;
-    }
-
-    .subtitle {
-      font-size: 1.15rem;
-      color: var(--muted-ink);
-      max-width: 580px;
-      margin: 0 auto 24px;
-    }
-
-    .badges {
+    .topbar-inner {
       display: flex;
-      justify-content: center;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--ink);
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.94rem;
+      color: var(--muted-ink);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--accent-green);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 52px 0 48px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      align-items: center;
+      gap: 44px;
+    }
+
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--accent-green-soft);
+      border: 1px solid rgba(93, 109, 54, 0.22);
+      color: var(--accent-green);
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+
+    .version-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-green);
+    }
+
+    .hero h1 {
+      font-size: clamp(2.05rem, 4vw, 2.95rem);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      margin-bottom: 14px;
+      color: var(--ink);
+    }
+
+    .hero-subtitle {
+      font-size: 1.1rem;
+      color: var(--muted-ink);
+      max-width: 530px;
+      margin-bottom: 24px;
+    }
+
+    .trust-pills {
+      display: flex;
       flex-wrap: wrap;
       gap: 10px;
       margin-bottom: 28px;
     }
 
-    .badge {
-      background: var(--card-bg);
+    .trust-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--paper-elevated);
       border: 1px solid var(--border-subtle);
       color: var(--ink);
-      padding: 6px 14px;
+      padding: 6px 13px;
       border-radius: 999px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+      font-weight: 500;
     }
 
     .cta-group {
       display: flex;
-      justify-content: center;
       flex-wrap: wrap;
       gap: 12px;
+      align-items: center;
     }
 
     .btn {
-      display: inline-block;
-      padding: 12px 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 24px;
       border-radius: 12px;
       text-decoration: none;
       font-weight: 600;
-      font-size: 1rem;
-      transition: opacity 0.15s ease;
+      font-size: 0.98rem;
+      font-family: inherit;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+      cursor: pointer;
     }
 
-    .btn:hover {
-      opacity: 0.88;
-    }
+    .btn:active { transform: translateY(1px); }
 
     .btn-primary {
       background-color: var(--accent-green);
       color: #FFFFFF;
+      border: 1px solid var(--accent-green);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-green-hover);
+      border-color: var(--accent-green-hover);
     }
 
     .btn-secondary {
@@ -112,134 +233,1135 @@
       border: 1px solid var(--border-subtle);
     }
 
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
-      margin: 40px 0;
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: var(--paper-elevated);
     }
 
-    .card {
+    /* Interactive Phone Mockup */
+    .hero-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .device-shell {
+      width: 342px;
+      max-width: 100%;
+      padding: 10px;
+      border-radius: 34px;
+      background: #EAE1D0;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-phone);
+    }
+
+    .device-screen {
+      --screen-bg: #FCF7EE;
+      --screen-card: #F3EDE2;
+      --screen-ink: #4A4239;
+      --screen-muted: #7D7469;
+      --screen-border: #DCD3C4;
+      background: var(--screen-bg);
+      color: var(--screen-ink);
+      border-radius: 25px;
+      border: 1px solid var(--screen-border);
+      overflow: hidden;
+    }
+
+    .mushaf-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 8px;
+      font-size: 0.78rem;
+      color: var(--screen-muted);
+      border-bottom: 1px solid var(--screen-border);
+    }
+
+    .mushaf-hud-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--screen-ink);
+      font-weight: 600;
+    }
+
+    .mushaf-body {
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: "QUL003", "Amiri Quran", serif;
+      direction: rtl;
+    }
+
+    .mushaf-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      line-height: 1.48;
+      white-space: nowrap;
+    }
+
+    /* Interactive marks */
+    .mk {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1px;
+      border-radius: 4px;
+      padding: 0 2px;
+      border-bottom: 2px solid transparent;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mushaf-line > .mk:only-child {
+      width: 100%;
+    }
+
+    .device-screen[data-mode="markers"] .mk-mistake { background: rgba(229, 57, 53, 0.26); }
+    .device-screen[data-mode="markers"] .mk-hesitation { background: rgba(30, 136, 229, 0.24); }
+    .device-screen[data-mode="markers"] .mk-tajweed { background: rgba(251, 140, 0, 0.26); }
+    .device-screen[data-mode="markers"] .mk-mutashabihat { background: rgba(142, 36, 170, 0.24); }
+
+    .device-screen[data-mode="underline"] .mk {
+      background: transparent;
+    }
+    .device-screen[data-mode="underline"] .mk-mistake { border-bottom-color: #E53935; }
+    .device-screen[data-mode="underline"] .mk-hesitation { border-bottom-color: #1E88E5; }
+    .device-screen[data-mode="underline"] .mk-tajweed { border-bottom-color: #FB8C00; }
+    .device-screen[data-mode="underline"] .mk-mutashabihat { border-bottom-color: #8E24AA; }
+
+    .device-screen[data-mode="off"] .mk {
+      background: transparent;
+      border-bottom-color: transparent;
+    }
+
+    /* Controls below Hero Phone */
+    .preview-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .mode-switch {
+      display: inline-flex;
       background: var(--card-bg);
       border: 1px solid var(--border-subtle);
-      border-radius: 16px;
-      padding: 22px;
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
     }
 
-    .card h2 {
-      font-size: 1.15rem;
-      margin-bottom: 8px;
-      color: var(--accent-green);
-    }
-
-    .card p {
+    .mode-btn {
+      border: none;
+      background: transparent;
       color: var(--muted-ink);
-      font-size: 0.96rem;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
-    .en-note {
-      background: var(--card-bg);
+    .mode-btn.active {
+      background: var(--accent-green);
+      color: #FFFFFF;
+    }
+
+    /* Observation Types Legend */
+    .legend-band {
+      padding: 28px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .legend-card {
+      background: var(--paper-elevated);
       border: 1px solid var(--border-subtle);
-      border-radius: 16px;
+      border-radius: 18px;
       padding: 20px 24px;
-      direction: ltr;
-      text-align: left;
-      margin-bottom: 36px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
     }
 
-    .en-note h3 {
+    .legend-text h2 {
       font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .legend-text p {
+      font-size: 0.92rem;
+      color: var(--muted-ink);
+    }
+
+    .obs-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .obs-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .obs-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .obs-mistake { background: var(--obs-mistake-bg); color: var(--obs-mistake); border-color: rgba(211, 47, 47, 0.22); }
+    .obs-mistake .obs-dot { background: var(--obs-mistake); }
+
+    .obs-hesitation { background: var(--obs-hesitation-bg); color: var(--obs-hesitation); border-color: rgba(25, 118, 210, 0.22); }
+    .obs-hesitation .obs-dot { background: var(--obs-hesitation); }
+
+    .obs-tajweed { background: var(--obs-tajweed-bg); color: var(--obs-tajweed); border-color: rgba(245, 124, 0, 0.24); }
+    .obs-tajweed .obs-dot { background: var(--obs-tajweed); }
+
+    .obs-mutashabihat { background: var(--obs-mutashabihat-bg); color: var(--obs-mutashabihat); border-color: rgba(123, 31, 162, 0.22); }
+    .obs-mutashabihat .obs-dot { background: var(--obs-mutashabihat); }
+
+    /* Section Headers */
+    .section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .section-head {
+      max-width: 620px;
+      margin-bottom: 32px;
+    }
+
+    .section-kicker {
+      display: inline-block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-green);
       margin-bottom: 6px;
     }
 
-    .en-note p {
-      color: var(--muted-ink);
-      font-size: 0.95rem;
+    .section-head h2 {
+      font-size: clamp(1.45rem, 2.6vw, 1.9rem);
+      font-weight: 700;
+      line-height: 1.35;
+      margin-bottom: 8px;
     }
 
-    footer {
-      text-align: center;
-      padding-top: 24px;
-      border-top: 1px solid var(--border-subtle);
+    .section-head p {
       color: var(--muted-ink);
+      font-size: 1rem;
+    }
+
+    /* Interactive Feature Showcase */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    .showcase-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .showcase-tab {
+      text-align: right;
+      background: var(--paper-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 16px 20px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .showcase-tab:hover {
+      border-color: var(--border-strong);
+    }
+
+    .showcase-tab.active {
+      background: var(--card-bg);
+      border-color: var(--accent-green);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .showcase-tab h3 {
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .showcase-tab.active h3 {
+      color: var(--accent-green);
+    }
+
+    .showcase-tab p {
       font-size: 0.9rem;
+      color: var(--muted-ink);
+      line-height: 1.65;
+    }
+
+    .showcase-stage {
       display: flex;
       justify-content: center;
+    }
+
+    .app-panel {
+      display: none;
+      padding: 14px;
+      min-height: 410px;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .app-panel.active {
+      display: flex;
+    }
+
+    .app-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+
+    .app-bar-sub {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted-ink);
+    }
+
+    .mini-search {
+      background: var(--paper-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      color: var(--muted-ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mini-chips {
+      display: flex;
+      gap: 6px;
       flex-wrap: wrap;
+    }
+
+    .mini-chip {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--paper-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink);
+    }
+
+    .mini-chip.active {
+      background: var(--accent-green);
+      border-color: var(--accent-green);
+      color: #FFFFFF;
+    }
+
+    .mini-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .mini-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted-ink);
+      margin-bottom: 4px;
+    }
+
+    .mini-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .mini-ayah {
+      font-family: "Amiri Quran", "Amiri", serif;
+      font-size: 0.96rem;
+      line-height: 1.75;
+      color: var(--ink);
+    }
+
+    .mini-note {
+      font-size: 0.74rem;
+      color: var(--muted-ink);
+      margin-top: 3px;
+    }
+
+    /* Flashcard mockup */
+    .flashcard-box {
+      flex: 1;
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+    }
+
+    .flashcard-answer {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-strong);
+      color: var(--accent-green);
+      font-family: "Amiri Quran", "Amiri", serif;
+      font-size: 1rem;
+      line-height: 1.8;
+    }
+
+    .flashcard-answer.revealed {
+      display: block;
+    }
+
+    .flashcard-btn {
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent-green);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Ayah Modal Mockup */
+    .modal-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 6px;
+      font-size: 0.72rem;
+      text-align: center;
+      color: var(--muted-ink);
+      font-weight: 600;
+    }
+
+    .modal-tabs .active-tab {
+      color: var(--accent-green);
+      border-bottom: 2px solid var(--accent-green);
+      padding-bottom: 4px;
+    }
+
+    /* Analytics Mockup */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: var(--paper-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 4px;
+    }
+
+    .stat-box strong {
+      display: block;
+      font-size: 1.08rem;
+      color: var(--ink);
+    }
+
+    .stat-box span {
+      font-size: 0.7rem;
+      color: var(--muted-ink);
+    }
+
+    .stacked-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+
+    .rank-bar-bg {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .rank-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent-green);
+    }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 18px;
     }
 
-    footer a {
-      color: var(--accent-green);
-      text-decoration: none;
+    .feature-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    footer a:hover {
-      text-decoration: underline;
+    .feature-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: var(--accent-green-soft);
+      color: var(--accent-green);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .feature-card h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .feature-card p {
+      color: var(--muted-ink);
+      font-size: 0.94rem;
+      line-height: 1.7;
+    }
+
+    /* Download Section */
+    .download-section {
+      padding: 56px 0;
+    }
+
+    .download-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 22px;
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    .download-info h2 {
+      font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .download-info p {
+      color: var(--muted-ink);
+      margin-bottom: 18px;
+      font-size: 0.98rem;
+    }
+
+    .release-notes {
+      background: var(--paper-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+
+    .release-notes strong { color: var(--accent-green); }
+
+    .coming-soon {
+      margin-top: 14px;
+      font-size: 0.86rem;
+      color: var(--muted-ink);
+    }
+
+    .steps-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: var(--paper-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      color: #FFFFFF;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .step-item strong {
+      display: block;
+      font-size: 0.96rem;
+      margin-bottom: 2px;
+    }
+
+    .step-item span {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted-ink);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 28px 0 40px;
+      color: var(--muted-ink);
+      font-size: 0.9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links a {
+      color: var(--accent-green);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .footer-links a:hover { text-decoration: underline; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .hero-grid,
+      .showcase-grid,
+      .download-box {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+
+      .hero-grid { text-align: center; }
+      .hero-subtitle { margin-left: auto; margin-right: auto; }
+      .trust-pills, .cta-group { justify-content: center; }
+
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .download-box { padding: 26px; }
+    }
+
+    @media (max-width: 600px) {
+      .nav-links { gap: 14px; font-size: 0.86rem; }
+      .nav-hide-sm { display: none; }
+      .hero { padding: 36px 0 40px; }
+      .features-grid { grid-template-columns: 1fr; }
+      .footer-inner { flex-direction: column; text-align: center; }
     }
   </style>
 </head>
 <body>
-  <main class="container">
-    <header>
-      <img src="icon.png" alt="شعار تطبيق إحكام" class="app-icon" />
-      <h1>إحكام</h1>
-      <p class="subtitle">
-        تطبيق هادئ ومخصص لمراجعة وإتقان حفظ القرآن الكريم — يعمل بالكامل دون اتصال بالإنترنت.
-      </p>
-      <div class="badges">
-        <span class="badge">يعمل أوفلاين 100%</span>
-        <span class="badge">بدون إعلانات</span>
-        <span class="badge">حفظ محلي للبيانات</span>
+  <nav class="topbar" aria-label="التنقل الرئيسي">
+    <div class="container topbar-inner">
+      <a class="brand" href="#">
+        <img src="icon.png" alt="شعار تطبيق إحكام" />
+        <span>إحكام</span>
+      </a>
+      <div class="nav-links">
+        <a href="#preview" class="nav-hide-sm">معاينة التطبيق</a>
+        <a href="#features">المميزات</a>
+        <a href="#download">التحميل</a>
+        <a href="privacy.html">الخصوصية</a>
       </div>
-      <div class="cta-group">
-        <a class="btn btn-primary" href="#download">تحميل التطبيق</a>
-        <a class="btn btn-secondary" href="privacy.html">سياسة الخصوصية</a>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Hero -->
+    <header class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="version-pill" id="version-pill">
+            <span class="version-dot" aria-hidden="true"></span>
+            <span id="version-label">الإصدار الحالي متوفر على تيليجرام</span>
+          </div>
+          <h1>إحكام — رفيقك الهادئ لإتقان حفظ القرآن الكريم</h1>
+          <p class="hero-subtitle">
+            مصحف المدينة المنورة كاملاً دون اتصال بالإنترنت، مع تدوين مواضع الإحكام على مستوى الكلمة، ومتابعة المتشابهات والتدبر، وبطاقات المراجعة.
+          </p>
+          <div class="trust-pills">
+            <span class="trust-pill">يعمل أوفلاين ١٠٠٪</span>
+            <span class="trust-pill">بدون إعلانات</span>
+            <span class="trust-pill">بياناتك محفوظة محلياً</span>
+          </div>
+          <div class="cta-group">
+            <a class="btn btn-primary" href="https://t.me/+gWqGYCoZNWA2OTc0" target="_blank" rel="noopener">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4 20-7z"/></svg>
+              تحميل التطبيق عبر تيليجرام
+            </a>
+            <a class="btn btn-secondary" href="#preview">جرّب المعاينة التفاعلية</a>
+          </div>
+        </div>
+
+        <!-- Interactive Mushaf Phone Preview -->
+        <div class="hero-visual">
+          <div class="device-shell">
+            <div class="device-screen" id="hero-screen" data-mode="markers">
+              <div class="mushaf-hud">
+                <span class="mushaf-hud-right">☰ &nbsp; ٢ البقرة</span>
+                <span>٣</span>
+                <span>الجزء ١</span>
+              </div>
+              <div class="mushaf-body">
+                <div class="mushaf-line"><span class="mk mk-mistake"><span>&#xFC41;</span><span>&#xFC42;</span><span>&#xFC43;</span><span>&#xFC44;</span><span>&#xFC45;</span><span>&#xFC46;</span><span>&#xFC47;</span><span>&#xFC48;</span><span>&#xFC49;</span></span></div>
+                <div class="mushaf-line"><span class="mk mk-mistake"><span>&#xFC4A;</span><span>&#xFC4B;</span></span><span>&#xFC4C;</span><span>&#xFC4D;</span><span>&#xFC4E;</span><span>&#xFC4F;</span><span>&#xFC50;</span><span>&#xFC51;</span><span>&#xFC52;&#xFC53;</span><span>&#xFC54;</span></div>
+                <div class="mushaf-line"><span>&#xFC55;</span><span>&#xFC56;&#xFC57;</span><span>&#xFC58;</span><span>&#xFC59;</span><span>&#xFC5A;</span><span>&#xFC5B;</span><span>&#xFC5C;</span><span>&#xFC5D;</span></div>
+                <div class="mushaf-line"><span>&#xFC5E;</span><span>&#xFC5F;</span><span class="mk mk-mutashabihat"><span>&#xFC60;</span><span>&#xFC61;</span><span>&#xFC62;</span><span>&#xFC63;</span></span><span>&#xFC64;</span><span>&#xFC65;</span><span>&#xFC66;</span><span>&#xFC67;</span></div>
+                <div class="mushaf-line"><span>&#xFC68;</span><span>&#xFC69;</span><span>&#xFC6A;</span><span>&#xFC6B;</span><span>&#xFC6C;</span><span>&#xFC6D;</span><span>&#xFC6E;</span><span>&#xFC6F;</span></div>
+                <div class="mushaf-line"><span class="mk mk-hesitation"><span>&#xFC70;</span><span>&#xFC71;</span></span><span>&#xFC72;</span><span>&#xFC73;</span><span>&#xFC74;</span><span>&#xFC75;</span><span>&#xFC76;</span><span>&#xFC77;</span><span>&#xFC78;&#xFC79;</span></div>
+                <div class="mushaf-line"><span>&#xFC7A;</span><span>&#xFC7B;</span><span>&#xFC7C;</span><span>&#xFC7D;</span><span>&#xFC7E;</span><span>&#xFC7F;</span><span>&#xFC80;</span><span>&#xFC81;</span><span>&#xFC82;</span><span>&#xFC83;</span></div>
+                <div class="mushaf-line"><span>&#xFC84;</span><span>&#xFC85;</span><span>&#xFC86;</span><span>&#xFC87;</span><span>&#xFC88;</span><span>&#xFC89;</span><span>&#xFC8A;</span><span>&#xFC8B;</span><span>&#xFC8C;</span><span>&#xFC8D;</span><span>&#xFC8E;</span></div>
+                <div class="mushaf-line"><span>&#xFC8F;</span><span>&#xFC90;</span><span>&#xFC91;</span><span>&#xFC92;</span><span>&#xFC93;</span><span>&#xFC94;</span><span>&#xFC95;</span><span>&#xFC96;</span><span>&#xFC97;</span></div>
+                <div class="mushaf-line"><span>&#xFC98;</span><span>&#xFC99;</span><span>&#xFC9A;</span><span>&#xFC9B;</span><span>&#xFC9C;</span><span>&#xFC9D;</span><span>&#xFC9E;</span><span>&#xFC9F;</span><span>&#xFCA0;&#xFCA1;</span></div>
+                <div class="mushaf-line"><span>&#xFCA2;</span><span>&#xFCA3;</span><span>&#xFCA4;</span><span class="mk mk-tajweed"><span>&#xFCA5;</span><span>&#xFCA6;</span><span>&#xFCA7;</span></span><span>&#xFCA8;</span><span>&#xFCA9;</span><span>&#xFCAA;</span><span>&#xFCAB;</span></div>
+                <div class="mushaf-line"><span>&#xFCAC;</span><span>&#xFCAD;</span><span>&#xFCAE;</span><span>&#xFCAF;</span><span>&#xFCB0;</span><span>&#xFCB1;</span><span>&#xFCB2;</span><span>&#xFCB3;</span><span>&#xFCB4;</span><span>&#xFCB5;</span></div>
+                <div class="mushaf-line"><span>&#xFCB6;</span><span>&#xFCB7;</span><span>&#xFCB8;</span><span>&#xFCB9;</span><span>&#xFCBA;</span><span>&#xFCBB;</span><span>&#xFCBC;</span><span>&#xFCBD;</span><span>&#xFCBE;</span></div>
+                <div class="mushaf-line"><span>&#xFCBF;</span><span>&#xFCC0;</span><span>&#xFCC1;</span><span>&#xFCC2;</span><span>&#xFCC3;</span><span>&#xFCC4;</span><span>&#xFCC5;</span><span>&#xFCC6;</span></div>
+                <div class="mushaf-line"><span>&#xFCC7;</span><span>&#xFCC8;</span><span>&#xFCC9;</span><span>&#xFCCA;</span><span>&#xFCCB;</span><span>&#xFCCC;</span><span>&#xFCCD;</span><span>&#xFCCE;</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-controls" aria-label="تجربة نمط العرض">
+            <div class="mode-switch" role="group" aria-label="نمط علامات الإحكام">
+              <button type="button" class="mode-btn active" data-mode="markers">تظليل</button>
+              <button type="button" class="mode-btn" data-mode="underline">تسطير</button>
+              <button type="button" class="mode-btn" data-mode="off">إخفاء</button>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
-    <section class="features" aria-label="المميزات">
-      <article class="card">
-        <h2>مصحف متكامل وواضح</h2>
-        <p>تصفح صفحات المصحف الشريف بخط واضح وتنسيق مريح مع فهرس للسور والأجزاء والصفحات.</p>
-      </article>
-      <article class="card">
-        <h2>ملاحظات على الكلمات والآيات</h2>
-        <p>حدد أي كلمة أو نطاق كلمات لتسجيل أخطاء الحفظ أو المتشابهات ومراجعتها مباشرة على الصفحة.</p>
-      </article>
-      <article class="card">
-        <h2>بطاقات الاستذكار</h2>
-        <p>تدرّب على المواضع التي سجلت عليها ملاحظات عبر بطاقات مراجعة تفاعلية تُظهر بداية الآية وتختبر استحضارك.</p>
-      </article>
-      <article class="card">
-        <h2>تحليلات وإحصائيات الحفظ</h2>
-        <p>تعرّف على أكثر السور والأجزاء والصفحات التي تحتاج إلى مراجعة للتركيز عليها.</p>
-      </article>
-    </section>
-
-    <section id="download" class="card" style="margin: 36px 0; text-align: center;" aria-label="تحميل التطبيق">
-      <h2>تحميل وتحديث التطبيق</h2>
-      <p style="margin-bottom: 18px;">حمّل أحدث إصدار من تطبيق إحكام عبر قناة تيليجرام:</p>
-      <div class="cta-group">
-        <a class="btn btn-primary" href="https://t.me/+gWqGYCoZNWA2OTc0" target="_blank" rel="noopener">قناة تيليجرام</a>
+    <!-- Observation Color Legend -->
+    <section class="legend-band" aria-label="تصنيف مواضع الإحكام">
+      <div class="container">
+        <div class="legend-card">
+          <div class="legend-text">
+            <h2>علّم مواضع حفظك بدقة أثناء التسميع</h2>
+            <p>اختر أي كلمة أو نطاق كلمات، وميّزها بالتظليل أو التسطير مع إمكانية إخفائها أو تصفيتها حسب النوع.</p>
+          </div>
+          <div class="obs-pills">
+            <span class="obs-pill obs-mistake"><span class="obs-dot"></span>خطأ</span>
+            <span class="obs-pill obs-hesitation"><span class="obs-dot"></span>تردد</span>
+            <span class="obs-pill obs-tajweed"><span class="obs-dot"></span>تجويد</span>
+            <span class="obs-pill obs-mutashabihat"><span class="obs-dot"></span>متشابهات</span>
+          </div>
+        </div>
       </div>
-      <p style="margin-top: 14px; font-size: 0.88rem;">قريباً على Google Play و Apple App Store.</p>
     </section>
 
-    <section class="en-note" aria-label="About Ihkam">
-      <h3>Ihkam (إحكام) — Offline Quran Memorization Review</h3>
-      <p>
-        Ihkam helps memorizers track word-level and ayah-level observations directly on the Mushaf page,
-        practice weak spots with flashcards, and review progress analytics by Surah, Juz, and page —
-        completely offline with zero ads or data collection.
-      </p>
+    <!-- Interactive App Showcase -->
+    <section id="preview" class="section" aria-label="معاينة تفاعلية لشاشات التطبيق">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">معاينة تفاعلية</span>
+          <h2>تصفح أهم شاشات التطبيق مباشرة</h2>
+          <p>اختر أي شاشة من القائمة الجانبية لمعاينة كيف يساعدك إحكام في المراجعة والمتابعة.</p>
+        </div>
+
+        <div class="showcase-grid">
+          <div class="showcase-tabs" role="tablist">
+            <button type="button" class="showcase-tab active" data-panel="panel-observations">
+              <h3>١. مواضع الإحكام والبحث</h3>
+              <p>استعرض جميع ملاحظاتك المسجلة مع البحث النصي الفوري والتصفية حسب السورة أو النوع.</p>
+            </button>
+            <button type="button" class="showcase-tab" data-panel="panel-flashcards">
+              <h3>٢. بطاقات المراجعة التفاعلية</h3>
+              <p>اختبر استحضارك للمواضع الصعبة؛ يعرض التطبيق بداية الآية ويخفي موضع الملاحظة حتى تكشفه.</p>
+            </button>
+            <button type="button" class="showcase-tab" data-panel="panel-ayah">
+              <h3>٣. نافذة الآية (تفسير • متشابهات • تدبر)</h3>
+              <p>اضغط على أي آية لعرض المتشابهات اللفظية والآيات القريبة، وخواطر التدبر، والتفسير الميسر.</p>
+            </button>
+            <button type="button" class="showcase-tab" data-panel="panel-analytics">
+              <h3>٤. الإحصائيات وأضعف الصفحات</h3>
+              <p>تعرّف على توزيع ملاحظاتك حسب السور والأجزاء وأكثر الصفحات حاجة إلى إعادة مراجعة.</p>
+            </button>
+          </div>
+
+          <div class="showcase-stage">
+            <div class="device-shell">
+              <div class="device-screen">
+                <!-- Panel 1: Observations -->
+                <div class="app-panel active" id="panel-observations">
+                  <div class="app-bar">
+                    <span>مواضع الإحكام</span>
+                    <span class="app-bar-sub">١٤ موضعاً</span>
+                  </div>
+                  <div class="mini-search">
+                    <span>ابحث في الآية أو الملاحظة...</span>
+                    <span>🔍</span>
+                  </div>
+                  <div class="mini-chips">
+                    <span class="mini-chip active">الكل</span>
+                    <span class="mini-chip">خطأ</span>
+                    <span class="mini-chip">تردد</span>
+                    <span class="mini-chip">تجويد</span>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head">
+                      <span>البقرة • آية ٦</span>
+                      <span class="mini-badge obs-mistake">خطأ</span>
+                    </div>
+                    <div class="mini-ayah">إِنَّ ٱلَّذِينَ كَفَرُوا۟ سَوَآءٌ عَلَيْهِمْ ءَأَنذَرْتَهُمْ</div>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head">
+                      <span>آل عمران • آية ١٩</span>
+                      <span class="mini-badge obs-mutashabihat">متشابهات</span>
+                    </div>
+                    <div class="mini-ayah">إِنَّ ٱلدِّينَ عِندَ ٱللَّهِ ٱلْإِسْلَـٰمُ</div>
+                    <div class="mini-note">مرتبطة مع الشورى آية ١٤</div>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head">
+                      <span>البقرة • آية ١٣</span>
+                      <span class="mini-badge obs-tajweed">تجويد</span>
+                    </div>
+                    <div class="mini-ayah">وَلَـٰكِن لَّا يَعْلَمُونَ</div>
+                    <div class="mini-note">إدغام بغير غنة</div>
+                  </div>
+                </div>
+
+                <!-- Panel 2: Flashcards -->
+                <div class="app-panel" id="panel-flashcards">
+                  <div class="app-bar">
+                    <span>بطاقات المراجعة</span>
+                    <span class="app-bar-sub">١ / ١٤</span>
+                  </div>
+                  <div class="mini-chips">
+                    <span class="mini-chip active">الكل</span>
+                    <span class="mini-chip">البقرة</span>
+                    <span class="mini-chip">خطأ</span>
+                  </div>
+                  <div class="flashcard-box">
+                    <div class="mini-card-head">
+                      <span>البقرة • آية ٦</span>
+                      <span class="mini-badge obs-mistake">خطأ</span>
+                    </div>
+                    <div>
+                      <div class="mini-ayah" style="font-size:1.05rem;">
+                        أُو۟لَـٰٓئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ وَأُو۟لَـٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ ﴿٥﴾
+                        <br />[ ... ]
+                      </div>
+                      <div class="flashcard-answer" id="demo-fc-answer">
+                        إِنَّ ٱلَّذِينَ كَفَرُوا۟ سَوَآءٌ عَلَيْهِمْ ءَأَنذَرْتَهُمْ أَمْ لَمْ تُنذِرْهُمْ لَا يُؤْمِنُونَ ﴿٦﴾
+                      </div>
+                    </div>
+                    <button type="button" class="flashcard-btn" id="demo-fc-btn">إظهار الإجابة</button>
+                  </div>
+                </div>
+
+                <!-- Panel 3: Ayah Detail Modal -->
+                <div class="app-panel" id="panel-ayah">
+                  <div class="app-bar">
+                    <span>البقرة • آية ٨</span>
+                    <span class="app-bar-sub">صفحة ٣</span>
+                  </div>
+                  <div class="modal-tabs">
+                    <span>الملاحظات</span>
+                    <span>التفسير</span>
+                    <span class="active-tab">المتشابهات</span>
+                    <span>التدبر</span>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head">
+                      <span>عبارة مشتركة • ٣ مواضع</span>
+                      <span class="mini-badge obs-mutashabihat">قُل</span>
+                    </div>
+                    <div class="mini-ayah">وَمِنَ ٱلنَّاسِ مَن يَقُولُ ءَامَنَّا بِٱللَّهِ</div>
+                    <div class="mini-note">انظر: البقرة ٢٠٤ • العنكبوت ١٠</div>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head">
+                      <span>تفسير السعدي</span>
+                    </div>
+                    <div class="mini-note" style="color:var(--ink); line-height:1.65;">
+                      لما ذكر تعالى حال المؤمنين الخلص، وحال الكافرين المعاندين، ذكر حال المنافقين المرائين...
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Panel 4: Analytics -->
+                <div class="app-panel" id="panel-analytics">
+                  <div class="app-bar">
+                    <span>الإحصائيات والتحليلات</span>
+                    <span class="app-bar-sub">نظرة عامة</span>
+                  </div>
+                  <div class="mini-card">
+                    <div class="stat-row">
+                      <div class="stat-box"><strong>٢٤</strong><span>مواضع الإحكام</span></div>
+                      <div class="stat-box"><strong>١٨</strong><span>الآيات</span></div>
+                      <div class="stat-box"><strong>٩</strong><span>الصفحات</span></div>
+                    </div>
+                    <div class="stacked-bar">
+                      <div style="width:42%; background:var(--obs-mistake);"></div>
+                      <div style="width:25%; background:var(--obs-hesitation);"></div>
+                      <div style="width:18%; background:var(--obs-tajweed);"></div>
+                      <div style="width:15%; background:var(--obs-mutashabihat);"></div>
+                    </div>
+                    <div class="mini-note">خطأ ١٠ • تردد ٦ • تجويد ٤ • متشابهات ٤</div>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head"><span>ترتيب السور</span><span>١١</span></div>
+                    <div style="font-size:0.84rem; font-weight:600;">١. البقرة</div>
+                    <div class="rank-bar-bg"><div class="rank-bar-fill" style="width:85%;"></div></div>
+                  </div>
+                  <div class="mini-card">
+                    <div class="mini-card-head"><span>أكثر الصفحات حاجة للمراجعة</span><span>٥</span></div>
+                    <div style="font-size:0.84rem; font-weight:600;">صفحة ٣ — البقرة</div>
+                    <div class="rank-bar-bg"><div class="rank-bar-fill" style="width:72%; background:var(--obs-mistake);"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <footer>
-      <span>تطبيق إحكام (com.aanassar.ihkam)</span>
-      <a href="privacy.html">سياسة الخصوصية / Privacy Policy</a>
-      <a href="https://github.com/abdelrahman-ahmed-nassar/ihkam-mobile" target="_blank" rel="noopener">GitHub</a>
-    </footer>
+    <!-- Features -->
+    <section id="features" class="section" aria-label="مميزات التطبيق">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">كل ما يحتاجه الحافظ في مكان واحد</span>
+          <h2>صُمم للتركيز والهدوء دون تشتيت</h2>
+          <p>أدوات عملية تجمع بين القراءة المريحة في المصحف وتتبع الأخطاء والمتشابهات والمراجعة الدورية.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </div>
+            <h3>مصحف متكامل وفهرس سريع</h3>
+            <p>مصحف المدينة المنورة بـ ٦٠٤ صفحات، مع فهرس من خمسة تبويبات (السورة، الجزء، الصفحة، الربع، والبحث النصي في الآيات) وعلامات مرجعية مخصصة.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </div>
+            <h3>مواضع الإحكام على مستوى الكلمة</h3>
+            <p>سجّل أخطاء الحفظ والتردد والتجويد والمتشابهات على أي كلمة أو عبارة، وتصفحها في قائمة قابلة للبحث والتصفية حسب السورة والنوع.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+            </div>
+            <h3>المتشابهات والتدبر والتفسير</h3>
+            <p>اضغط على أي آية لعرض المتشابهات اللفظية والآيات القريبة ومجموعاتك الخاصة، وتدوين خواطر التدبر، وقراءة التفسير عند الاتصال بالإنترنت.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10h10"/><path d="M7 14h6"/></svg>
+            </div>
+            <h3>بطاقات المراجعة (الاستذكار)</h3>
+            <p>تدرّب على المواضع التي سجلتها عبر بطاقات تفاعلية تُظهر بداية الآية وتختبر استحضارك، مع إمكانية الخلط والتصفية حسب السورة أو النوع.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            </div>
+            <h3>تحليلات وإحصائيات الحفظ</h3>
+            <p>لوحة واضحة تعرض إجمالي المواضع وتوزيعها حسب النوع، وترتيب السور والأجزاء، وأكثر الصفحات التي تحتاج إلى مراجعة للانتقال إليها مباشرة.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </div>
+            <h3>خمسة مظاهر ورقية ووضع ليلي</h3>
+            <p>اختر المظهر الأنسب لعينيك من بين خمسة ألوان هادئة (ورقي، كريمي، أخضر، أبيض، أزرق) بالإضافة إلى الوضع الليلي المريح للقراءة المسائية.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section id="download" class="download-section" aria-label="تحميل التطبيق">
+      <div class="container">
+        <div class="download-box">
+          <div class="download-info">
+            <span class="section-kicker">التحميل والتحديثات</span>
+            <h2>حمّل أحدث إصدار عبر قناة تيليجرام</h2>
+            <p>يُوزّع التطبيق حالياً لأجهزة أندرويد مباشرة عبر قناة إحكام الرسمية على تيليجرام.</p>
+            <div class="release-notes" id="release-notes-box" hidden>
+              <strong>آخر إصدار (<span id="release-version"></span>):</strong>
+              <span id="release-notes-text"></span>
+            </div>
+            <a class="btn btn-primary" href="https://t.me/+gWqGYCoZNWA2OTc0" target="_blank" rel="noopener">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2L15 22l-4-9-9-4 20-7z"/></svg>
+              فتح قناة تيليجرام وتحميل APK
+            </a>
+            <p class="coming-soon">قريباً على Google Play و Apple App Store.</p>
+          </div>
+
+          <ol class="steps-list">
+            <li class="step-item">
+              <span class="step-num">١</span>
+              <div>
+                <strong>حمّل ملف التطبيق من القناة</strong>
+                <span>اختر نسخة arm64-v8a لمعظم الهواتف الحديثة، أو نسخة universal الشاملة.</span>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-num">٢</span>
+              <div>
+                <strong>اسمح بالتثبيت من تيليجرام</strong>
+                <span>عند الضغط على الملف لأول مرة، فعّل خيار «تثبيت التطبيقات غير المعروفة» لتيليجرام ثم أكمل التثبيت.</span>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-num">٣</span>
+              <div>
+                <strong>ابدأ المراجعة دون اتصال</strong>
+                <span>يعمل التطبيق أوفلاين بالكامل، وسينبهك تلقائياً عند توفر تحديث جديد على القناة.</span>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>تطبيق إحكام — جميع الحقوق محفوظة</span>
+      <div class="footer-links">
+        <a href="privacy.html">سياسة الخصوصية</a>
+        <a href="https://t.me/+gWqGYCoZNWA2OTc0" target="_blank" rel="noopener">قناة تيليجرام</a>
+        <a href="https://github.com/abdelrahman-ahmed-nassar/ihkam" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Load latest version info from version.json
+      fetch('version.json', { cache: 'no-store' })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+          if (!data || !data.version) return;
+          var label = document.getElementById('version-label');
+          if (label) {
+            label.textContent = 'الإصدار ' + data.version + ' • أندرويد عبر تيليجرام';
+          }
+          var relVer = document.getElementById('release-version');
+          var relNotes = document.getElementById('release-notes-text');
+          var relBox = document.getElementById('release-notes-box');
+          if (relVer && relNotes && relBox) {
+            relVer.textContent = 'v' + data.version;
+            relNotes.textContent = data.notes || '';
+            relBox.hidden = !data.notes;
+          }
+        })
+        .catch(function () {});
+
+      // Hero Mushaf display mode toggle
+      var heroScreen = document.getElementById('hero-screen');
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.mode-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          if (heroScreen) heroScreen.setAttribute('data-mode', btn.getAttribute('data-mode'));
+        });
+      });
+
+      // Interactive feature showcase tabs
+      document.querySelectorAll('.showcase-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          document.querySelectorAll('.showcase-tab').forEach(function (t) { t.classList.remove('active'); });
+          document.querySelectorAll('.app-panel').forEach(function (p) { p.classList.remove('active'); });
+          tab.classList.add('active');
+          var panel = document.getElementById(tab.getAttribute('data-panel'));
+          if (panel) panel.classList.add('active');
+        });
+      });
+
+      // Interactive flashcard reveal demo
+      var fcBtn = document.getElementById('demo-fc-btn');
+      var fcAnswer = document.getElementById('demo-fc-answer');
+      if (fcBtn && fcAnswer) {
+        fcBtn.addEventListener('click', function () {
+          var revealed = fcAnswer.classList.toggle('revealed');
+          fcBtn.textContent = revealed ? 'إخفاء الإجابة' : 'إظهار الإجابة';
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

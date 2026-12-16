@@ -238,7 +238,7 @@ p = pathlib.Path("landing/version.json")
 data = {
     "version": version_name,
     "build": build_num,
-    "update_url": "https://abdelrahman-ahmed-nassar.github.io/ihkam-mobile/#download",
+    "update_url": "https://abdelrahman-ahmed-nassar.github.io/ihkam/#download",
     "notes": custom_notes or f"الإصدار {version_name} متوفر الآن للتحميل.",
 }
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

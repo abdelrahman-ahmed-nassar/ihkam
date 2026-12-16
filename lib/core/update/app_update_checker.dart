@@ -38,7 +38,7 @@ class AppUpdateChecker {
   static const String _versionUrl = String.fromEnvironment(
     'UPDATE_VERSION_URL',
     defaultValue:
-        'https://abdelrahman-ahmed-nassar.github.io/ihkam-mobile/version.json',
+        'https://abdelrahman-ahmed-nassar.github.io/ihkam/version.json',
   );
 
   static const String _lastCheckKey = 'update_last_check_ms';

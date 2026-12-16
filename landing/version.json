@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
   "build": 3,
-  "update_url": "https://abdelrahman-ahmed-nassar.github.io/ihkam-mobile/#download",
+  "update_url": "https://abdelrahman-ahmed-nassar.github.io/ihkam/#download",
   "notes": "- تحسين الخطوط وعرض المصحف\n- إضافة السمات والوضع الليلي\n- إضافة البحث في القرآن الكريم\n- توسيع مكتبة المتشابهات\n- إتاحة إنشاء مجموعات متشابهات مخصصة\n- إضافة ميزة التفسير"
 }
