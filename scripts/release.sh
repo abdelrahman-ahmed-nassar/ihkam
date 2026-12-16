@@ -20,8 +20,8 @@ Automates local release preparation for Ihkam:
   1. Optionally bumps version in pubspec.yaml
   2. Runs flutter pub get, flutter analyze, and flutter test
   3. Builds release artifacts for all distribution channels into dist/v<version>/:
-     - Universal APK  (Telegram, APKPure, direct download)
-     - Split APKs     (smaller per-ABI APKs for Telegram / APKPure)
+     - Universal APK  (Telegram)
+     - Split APKs     (smaller per-ABI APKs for Telegram)
      - App Bundle     (.aab for Google Play Store)
      - iOS IPA        (--ios, for TestFlight / Apple App Store on macOS)
   4. Generates SHA256SUMS.txt and RELEASE_NOTES.txt
@@ -260,7 +260,7 @@ echo "=========================================="
 ls -lh "$OUT_DIR"
 echo ""
 echo "Where to upload:"
-echo "  • Telegram / APKPure : Ihkam-v${NEW_VERSION}-arm64-v8a.apk (or -universal.apk)"
+echo "  • Telegram           : Ihkam-v${NEW_VERSION}-arm64-v8a.apk (or -universal.apk)"
 echo "  • Google Play Store  : Ihkam-v${NEW_VERSION}.aab"
 if [[ "$BUILD_IOS" == true ]]; then
   echo "  • Apple App Store    : Ihkam-v${NEW_VERSION}.ipa (via Transporter or Xcode)"

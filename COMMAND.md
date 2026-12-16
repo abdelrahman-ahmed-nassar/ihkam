@@ -118,7 +118,7 @@ For a connected iPhone, select a development team in Xcode and use `flutter run 
 To bump the version, run checks (`flutter pub get`, `flutter analyze --no-pub`, `flutter test`), and package release artifacts for all channels into `dist/v<version>/`:
 
 ```sh
-# Build current version for Android channels (Telegram, APKPure, Google Play)
+# Build current version for Android channels (Telegram, Google Play)
 ./scripts/release.sh
 
 # Bump patch version, run checks, build Android, and commit + tag
@@ -136,7 +136,7 @@ Available flags:
 - `--skip-checks` — skip `flutter analyze` and `flutter test`
 - `--commit` — commit `pubspec.yaml` and create an annotated git tag `v<version>`
 
-Each run outputs `Ihkam-v<version>-universal.apk`, per-ABI APKs (`-arm64-v8a.apk`, `-armeabi-v7a.apk`, `-x86_64.apk`) for Telegram/APKPure, `Ihkam-v<version>.aab` for Google Play, optional `Ihkam-v<version>.ipa` for TestFlight/App Store, `SHA256SUMS.txt`, and `RELEASE_NOTES.txt`.
+Each run outputs `Ihkam-v<version>-universal.apk`, per-ABI APKs (`-arm64-v8a.apk`, `-armeabi-v7a.apk`, `-x86_64.apk`) for Telegram, `Ihkam-v<version>.aab` for Google Play, optional `Ihkam-v<version>.ipa` for TestFlight/App Store, `SHA256SUMS.txt`, and `RELEASE_NOTES.txt`.
 
 Set the release version in `pubspec.yaml`, for example `version: 1.0.0+1`. The portion before `+` is the user-visible version. Increment the build number for each store upload. Flutter also accepts `--build-name` and `--build-number` on build commands.
 
