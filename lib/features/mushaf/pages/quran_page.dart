@@ -9,6 +9,8 @@ import '../../memorization/data/observation_repository.dart';
 import '../../memorization/pages/analytics_page.dart';
 import '../../memorization/pages/flashcards_page.dart';
 import '../../memorization/pages/observations_page.dart';
+import '../../memorization/pages/sessions_history_page.dart';
+import '../../memorization/widgets/session_sheets.dart';
 import '../controllers/mushaf_observation_controller.dart';
 import '../data/bookmark_repository.dart';
 import '../widgets/ayah_detail_sheet.dart';
@@ -215,6 +217,84 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openFlashcards() =>
       _pushAndJumpIfSelected(const FlashcardsPage(), reloadCache: true);
 
+  Future<void> _startOrOpenSession() async {
+    final active = _controller.activeSession;
+    if (active != null) {
+      await _openActiveSessionSummary();
+      return;
+    }
+    final meta = _currentMeta();
+    final result = await showStartSessionSheet(
+      context: context,
+      currentSurah: meta.surah,
+    );
+    if (!mounted || result == null) return;
+    await _controller.startSession(
+      name: result.name,
+      mode: result.mode,
+      startSurah: result.startSurah,
+      endSurah: result.endSurah,
+    );
+  }
+
+  void _revealNextAyah() {
+    final revealed = _controller.revealNextAyahForPage(_currentPage);
+    if (!revealed && _currentPage < totalPagesCount) {
+      _pageController.jumpToPage(_currentPage);
+    }
+  }
+
+  Future<void> _openActiveSessionSummary() async {
+    final active = _controller.activeSession;
+    if (active == null) return;
+    final action = await showSessionSummarySheet(
+      context: context,
+      session: active,
+      filterToActiveSession: _controller.filterToActiveSession,
+      onToggleFilterToSession: _controller.setFilterToActiveSession,
+      onChangeMode: _controller.setActiveSessionMode,
+      onJumpToPage: (page) {
+        final target = QuranPage.clampPage(page);
+        if (target != _currentPage) {
+          _pageController.jumpToPage(target - 1);
+        }
+      },
+    );
+    if (!mounted) return;
+    if (action == 'ended') {
+      await _controller.endActiveSession();
+    } else if (action == 'edit') {
+      final result = await showEditSessionSheet(
+        context: context,
+        session: active,
+      );
+      if (mounted && result != null) {
+        await _controller.updateActiveSession(
+          name: result.name,
+          mode: result.mode,
+          startSurah: result.startSurah,
+          endSurah: result.endSurah,
+        );
+      }
+    } else if (action == 'flashcards') {
+      await _pushAndJumpIfSelected(
+        FlashcardsPage(
+          sessionId: active.id,
+          sessionName: active.name,
+        ),
+        reloadCache: true,
+      );
+    }
+  }
+
+  Future<void> _openSessionsHistory() async {
+    await _pushAndJumpIfSelected(
+      const SessionsHistoryPage(),
+      reloadCache: true,
+    );
+    await _controller.loadActiveSession();
+  }
+
   Future<void> _openAnalytics() =>
       _pushAndJumpIfSelected(const AnalyticsPage());
 
@@ -268,6 +348,10 @@ class _QuranPageState extends State<QuranPage> {
             visibleMarkerTypes: _controller.visibleMarkerTypes,
             onToggleMarkerType: _controller.toggleMarkerType,
             onOpenSettings: _openSettings,
+            onStartOrOpenSession: _startOrOpenSession,
+            onOpenSessionsHistory: _openSessionsHistory,
+            hasActiveSession: _controller.activeSession != null,
+            activeSessionName: _controller.activeSession?.name,
             onOpenReviewList: _openObservations,
             onOpenBookmarks: _openBookmarks,
             onOpenMutashabihat: _openMutashabihat,
@@ -287,8 +371,11 @@ class _QuranPageState extends State<QuranPage> {
                   juzLabel:
                       'الجزء ${convertToArabicNumber('${meta.juz}')} (${convertToArabicNumber('8')}/${convertToArabicNumber('${meta.rubInJuz}')})',
                   isBookmarked: _bookmarkedPages.contains(_currentPage),
+                  hasActiveSession: _controller.activeSession != null,
+                  activeSessionCount: _controller.activeSessionObservationCount,
                   onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
                   onToggleBookmark: _toggleCurrentPageBookmark,
+                  onTapSessionPill: _openActiveSessionSummary,
                   onOpenIndex: _openIndex,
                 ),
                 Expanded(
@@ -334,6 +421,9 @@ class _QuranPageState extends State<QuranPage> {
                                 page,
                               ),
                               displayMode: _controller.displayMode,
+                              maskUnrevealedAyahs: _controller.isSelfTestActive,
+                              revealedGlobalAyahs:
+                                  _controller.revealedGlobalAyahs,
                               onCreateObservation: (a, b, type, note) =>
                                   _controller.createObservation(
                                     page,
@@ -369,6 +459,11 @@ class _QuranPageState extends State<QuranPage> {
                     },
                   ),
                 ),
+                if (_controller.isSelfTestActive)
+                  _SelfTestControlBar(
+                    onRevealNextAyah: _revealNextAyah,
+                    onHidePage: () => _controller.hidePageAyahs(_currentPage),
+                  ),
               ],
             ),
           ),
@@ -397,6 +492,66 @@ class _QuranPageState extends State<QuranPage> {
                 frameFilter: frameFilter,
                 textColor: palette.ink,
               ),
+    );
+  }
+}
+
+class _SelfTestControlBar extends StatelessWidget {
+  final VoidCallback onRevealNextAyah;
+  final VoidCallback onHidePage;
+
+  const _SelfTestControlBar({
+    required this.onRevealNextAyah,
+    required this.onHidePage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      decoration: BoxDecoration(
+        color: palette.paperBg,
+        border: Border(top: BorderSide(color: palette.borderSubtle)),
+      ),
+      child: Row(
+        children: [
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: palette.ink,
+              side: BorderSide(color: palette.borderSubtle),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.visibility_off_outlined, size: 18),
+            label: const Text(
+              'إخفاء الصفحة',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            onPressed: onHidePage,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accentGreen,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.visibility_outlined, size: 19),
+              label: const Text(
+                'الآية التالية',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              onPressed: onRevealNextAyah,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../data/observation_repository.dart';
+import '../data/session_repository.dart';
 import '../models/memorization_observation.dart';
 import '../widgets/flashcard_view.dart';
 import '../widgets/observation_filter_bar.dart';
@@ -10,8 +11,17 @@ import '../widgets/observation_filter_bar.dart';
 /// Simple flashcard browser filtered by Surah and [ObservationType].
 class FlashcardsPage extends StatefulWidget {
   final ObservationRepository? repository;
+  final SessionRepository? sessionRepository;
+  final int? sessionId;
+  final String? sessionName;
 
-  const FlashcardsPage({super.key, this.repository});
+  const FlashcardsPage({
+    super.key,
+    this.repository,
+    this.sessionRepository,
+    this.sessionId,
+    this.sessionName,
+  });
 
   @override
   State<FlashcardsPage> createState() => _FlashcardsPageState();
@@ -19,6 +29,7 @@ class FlashcardsPage extends StatefulWidget {
 
 class _FlashcardsPageState extends State<FlashcardsPage> {
   late final ObservationRepository _repository;
+  late final SessionRepository _sessionRepository;
   List<MemorizationObservation> _allObservations = const [];
   List<MemorizationObservation> _deck = const [];
   Map<int, int> _surahCounts = const {};
@@ -32,11 +43,14 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   void initState() {
     super.initState();
     _repository = widget.repository ?? ObservationRepository.instance;
+    _sessionRepository = widget.sessionRepository ?? SessionRepository.instance;
     _load();
   }
 
   Future<void> _load() async {
-    final items = await _repository.getAllObservations();
+    final items = widget.sessionId != null
+        ? await _sessionRepository.getObservationsForSession(widget.sessionId!)
+        : await _repository.getAllObservations();
     if (!mounted) return;
     _allObservations = items;
     _surahCounts = _countActiveBySurah(items);
@@ -124,7 +138,11 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('بطاقات المراجعة'),
+        title: Text(
+          widget.sessionName != null
+              ? 'بطاقات: ${widget.sessionName}'
+              : 'بطاقات المراجعة',
+        ),
         actions: [
             if (_deck.length > 1)
               IconButton(

@@ -273,6 +273,11 @@ class ObservationRepository {
     await db.transaction((txn) async {
       await _removeObservationFromAllGroups(txn, id);
       await txn.delete(
+        AppDatabase.tableSessionEvents,
+        where: 'observation_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete(
         AppDatabase.tableObservations,
         where: 'id = ?',
         whereArgs: [id],

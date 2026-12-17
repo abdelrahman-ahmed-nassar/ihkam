@@ -6,12 +6,14 @@ import '../quran/quran_metadata.dart';
 /// Central SQLite connection manager and schema lifecycle for the app.
 class AppDatabase {
   static const dbName = 'ihkam.db';
-  static const dbVersion = 9;
+  static const dbVersion = 12;
   static const tableObservations = 'observations';
   static const tableMutashabihatGroups = 'mutashabihat_groups';
   static const tableMutashabihatGroupItems = 'mutashabihat_group_items';
   static const tableTadabbur = 'tadabbur_notes';
   static const tableBookmarks = 'bookmarks';
+  static const tableSessions = 'review_sessions';
+  static const tableSessionEvents = 'session_events';
 
   static AppDatabase instance = AppDatabase._();
 
@@ -40,7 +42,6 @@ class AppDatabase {
           await db.execute('''
             CREATE TABLE $tableObservations (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
-              session_id INTEGER,
               page_number INTEGER NOT NULL,
               start_surah INTEGER NOT NULL,
               start_verse INTEGER NOT NULL,
@@ -61,9 +62,6 @@ class AppDatabase {
             'CREATE INDEX idx_observations_page ON $tableObservations(page_number)',
           );
           await db.execute(
-            'CREATE INDEX idx_observations_session ON $tableObservations(session_id)',
-          );
-          await db.execute(
             'CREATE INDEX idx_observations_global_ayah '
             'ON $tableObservations(start_global_ayah, end_global_ayah)',
           );
@@ -74,6 +72,7 @@ class AppDatabase {
           await _createMutashabihatGroupTables(db);
           await _createTadabburTable(db);
           await _createBookmarksTable(db);
+          await _createSessionTables(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -155,9 +154,21 @@ class AppDatabase {
           if (oldVersion < 9) {
             await _ensureObservationLifecycleColumns(db);
           }
+          if (oldVersion < 10) {
+            await _createSessionTables(db);
+          }
+          if (oldVersion < 11) {
+            await _dropLegacyObservationSessionColumn(db);
+          }
+          if (oldVersion < 12) {
+            await _ensureSessionModeColumn(db);
+          }
         },
         onOpen: (db) async {
           await _ensureObservationLifecycleColumns(db);
+          await _createSessionTables(db);
+          await _dropLegacyObservationSessionColumn(db);
+          await _ensureSessionModeColumn(db);
         },
       );
       _db = opened;
@@ -182,6 +193,62 @@ class AppDatabase {
         'ADD COLUMN is_mastered INTEGER NOT NULL DEFAULT 0',
       );
     }
+  }
+
+  Future<void> _dropLegacyObservationSessionColumn(Database db) async {
+    await db.execute('DROP INDEX IF EXISTS idx_observations_session');
+    final columns = await db.rawQuery('PRAGMA table_info($tableObservations)');
+    final names = {for (final c in columns) c['name'] as String};
+    if (names.contains('session_id')) {
+      await db.execute(
+        'ALTER TABLE $tableObservations DROP COLUMN session_id',
+      );
+    }
+  }
+
+  Future<void> _ensureSessionModeColumn(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info($tableSessions)');
+    final names = {for (final c in columns) c['name'] as String};
+    if (!names.contains('mode')) {
+      await db.execute(
+        "ALTER TABLE $tableSessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'partner'",
+      );
+    }
+  }
+
+  Future<void> _createSessionTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableSessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'partner',
+        start_surah INTEGER,
+        end_surah INTEGER,
+        started_at TEXT NOT NULL,
+        ended_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableSessionEvents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER,
+        observation_id INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_session_events_session '
+      'ON $tableSessionEvents(session_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_session_events_obs '
+      'ON $tableSessionEvents(observation_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_session_events_date '
+      'ON $tableSessionEvents(created_at)',
+    );
   }
 
   Future<void> _createMutashabihatGroupTables(Database db) async {

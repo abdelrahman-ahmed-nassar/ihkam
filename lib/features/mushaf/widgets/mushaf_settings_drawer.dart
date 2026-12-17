@@ -11,6 +11,10 @@ class MushafSettingsDrawer extends StatelessWidget {
   final Set<ObservationType> visibleMarkerTypes;
   final ValueChanged<ObservationType> onToggleMarkerType;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onStartOrOpenSession;
+  final VoidCallback? onOpenSessionsHistory;
+  final bool hasActiveSession;
+  final String? activeSessionName;
   final VoidCallback onOpenReviewList;
   final VoidCallback onOpenBookmarks;
   final VoidCallback onOpenMutashabihat;
@@ -26,6 +30,10 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.visibleMarkerTypes,
     required this.onToggleMarkerType,
     this.onOpenSettings,
+    this.onStartOrOpenSession,
+    this.onOpenSessionsHistory,
+    this.hasActiveSession = false,
+    this.activeSessionName,
     required this.onOpenReviewList,
     required this.onOpenBookmarks,
     required this.onOpenMutashabihat,
@@ -120,6 +128,31 @@ class MushafSettingsDrawer extends StatelessWidget {
                       ),
                     ),
                   Divider(color: palette.borderSubtle, height: 8),
+                  if (onStartOrOpenSession != null)
+                    _buildNavTile(
+                      palette: palette,
+                      icon: hasActiveSession
+                          ? Icons.radio_button_checked
+                          : Icons.play_circle_outline,
+                      iconColor: hasActiveSession ? palette.accentGreen : null,
+                      title: hasActiveSession
+                          ? 'الجلسة النشطة${activeSessionName != null ? ': $activeSessionName' : ''}'
+                          : 'بدء جلسة مراجعة',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onStartOrOpenSession!();
+                      },
+                    ),
+                  if (onOpenSessionsHistory != null)
+                    _buildNavTile(
+                      palette: palette,
+                      icon: Icons.history_rounded,
+                      title: 'الجلسات والسجل',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onOpenSessionsHistory!();
+                      },
+                    ),
                   _buildNavTile(
                     palette: palette,
                     icon: Icons.bookmarks_outlined,
@@ -206,6 +239,7 @@ class MushafSettingsDrawer extends StatelessWidget {
   Widget _buildNavTile({
     required AppPalette palette,
     required IconData icon,
+    Color? iconColor,
     required String title,
     required VoidCallback onTap,
   }) {
@@ -215,7 +249,7 @@ class MushafSettingsDrawer extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
         child: Row(
           children: [
-            Icon(icon, color: palette.ink, size: 20),
+            Icon(icon, color: iconColor ?? palette.ink, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

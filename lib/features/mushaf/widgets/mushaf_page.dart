@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
+import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
@@ -23,6 +24,8 @@ class MushafPage extends StatefulWidget {
   final double h;
   final List<MemorizationObservation> observations;
   final ObservationDisplayMode displayMode;
+  final bool maskUnrevealedAyahs;
+  final Set<int> revealedGlobalAyahs;
   final Future<void> Function(
     WordPosition start,
     WordPosition end,
@@ -57,6 +60,8 @@ class MushafPage extends StatefulWidget {
     this.h = 1.0,
     this.observations = const [],
     this.displayMode = ObservationDisplayMode.markers,
+    this.maskUnrevealedAyahs = false,
+    this.revealedGlobalAyahs = const {},
     required this.onCreateObservation,
     required this.onUpdateObservation,
     required this.onDeleteObservation,
@@ -80,6 +85,7 @@ class _MushafPageState extends State<MushafPage> {
   late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
   final ValueNotifier<List<({Rect rect, Color color, double dotRadius})>>
       _underlineNotifier = ValueNotifier(const []);
+  final ValueNotifier<List<Rect>> _maskNotifier = ValueNotifier(const []);
 
   @override
   void initState() {
@@ -92,6 +98,7 @@ class _MushafPageState extends State<MushafPage> {
   void dispose() {
     _observationsNotifier.dispose();
     _underlineNotifier.dispose();
+    _maskNotifier.dispose();
     super.dispose();
   }
 
@@ -121,6 +128,18 @@ class _MushafPageState extends State<MushafPage> {
         }
       });
     }
+    if (oldWidget.displayMode != widget.displayMode ||
+        oldWidget.observations != widget.observations ||
+        oldWidget.maskUnrevealedAyahs != widget.maskUnrevealedAyahs ||
+        !setEquals(oldWidget.revealedGlobalAyahs, widget.revealedGlobalAyahs) ||
+        oldWidget.pageNumber != widget.pageNumber) {
+      _scheduleOverlayUpdate();
+    }
+  }
+
+  bool _isAyahRevealed(int surah, int verse) {
+    if (!widget.maskUnrevealedAyahs) return true;
+    return widget.revealedGlobalAyahs.contains(globalAyahId(surah, verse));
   }
 
   QcfPageData _buildPageData(int pageNumber) {
@@ -146,34 +165,54 @@ class _MushafPageState extends State<MushafPage> {
     }
   }
 
-  void _scheduleUnderlineUpdate() {
-    if (widget.displayMode != ObservationDisplayMode.underline ||
-        widget.observations.isEmpty) {
-      if (_underlineNotifier.value.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _underlineNotifier.value = const [];
-        });
-      }
-      return;
+  void _scheduleOverlayUpdate() {
+    final needUnderline = widget.displayMode == ObservationDisplayMode.underline &&
+        widget.observations.isNotEmpty;
+    final needMask = widget.maskUnrevealedAyahs;
+
+    if (!needUnderline && _underlineNotifier.value.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _underlineNotifier.value = const [];
+      });
     }
+    if (!needMask && _maskNotifier.value.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maskNotifier.value = const [];
+      });
+    }
+    if (!needUnderline && !needMask) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          widget.displayMode != ObservationDisplayMode.underline ||
-          widget.observations.isEmpty) {
-        return;
-      }
+      if (!mounted) return;
       final boxes = _hitTester.getWordBoxes(
         textKey: _textKey,
         entries: _wordEntries,
       );
       if (boxes.isEmpty) {
-        _underlineNotifier.value = const [];
+        if (_underlineNotifier.value.isNotEmpty) {
+          _underlineNotifier.value = const [];
+        }
+        if (_maskNotifier.value.isNotEmpty) {
+          _maskNotifier.value = const [];
+        }
         return;
       }
 
+      if (needMask) {
+        final maskRects = <Rect>[
+          for (final box in boxes)
+            if (!_isAyahRevealed(box.position.surah, box.position.verse))
+              box.rect,
+        ];
+        _maskNotifier.value = maskRects;
+      }
+
+      if (!needUnderline) return;
       final segments = <({Rect rect, Color color, double dotRadius})>[];
       for (final box in boxes) {
+        if (!_isAyahRevealed(box.position.surah, box.position.verse)) {
+          continue;
+        }
         MemorizationObservation? matchedObs;
         for (final obs in widget.observations) {
           if (obs.contains(box.position)) {
@@ -215,6 +254,9 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   TextStyle? _highlightStyleForWord(WordPosition pos) {
+    if (!_isAyahRevealed(pos.surah, pos.verse)) {
+      return const TextStyle(color: Colors.transparent, shadows: []);
+    }
     if (_selection?.contains(pos) ?? false) {
       return TextStyle(backgroundColor: AppColors.of(context).selectionTint);
     }
@@ -230,6 +272,7 @@ class _MushafPageState extends State<MushafPage> {
 
   TextStyle? _highlightStyleForVerseEnd(int surah, int verse, int wordCount) {
     if (wordCount <= 0) return null;
+    if (!_isAyahRevealed(surah, verse)) return null;
     final lastWord = WordPosition(
       surah: surah,
       verse: verse,
@@ -262,7 +305,7 @@ class _MushafPageState extends State<MushafPage> {
 
   void _onLongPressStart(LongPressStartDetails details) {
     final word = _wordAtGlobalPosition(details.globalPosition);
-    if (word == null) return;
+    if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
     HapticFeedback.selectionClick();
     setState(() => _selection = WordSelectionRange.single(word));
   }
@@ -271,7 +314,9 @@ class _MushafPageState extends State<MushafPage> {
     final sel = _selection;
     if (sel == null) return;
     final word = _wordAtGlobalPosition(details.globalPosition);
-    if (word != null && word != sel.focus) {
+    if (word != null &&
+        word != sel.focus &&
+        _isAyahRevealed(word.surah, word.verse)) {
       setState(() => _selection = sel.extendTo(word));
     }
   }
@@ -433,7 +478,7 @@ class _MushafPageState extends State<MushafPage> {
       verseEndEntries: _verseEndEntries,
       globalPosition: details.globalPosition,
     );
-    if (ayah == null) return;
+    if (ayah == null || !_isAyahRevealed(ayah.surah, ayah.verse)) return;
 
     final target = await showAyahDetailSheet(
       context: context,
@@ -473,7 +518,7 @@ class _MushafPageState extends State<MushafPage> {
     );
     _wordEntries = built.wordEntries;
     _verseEndEntries = built.verseEndEntries;
-    _scheduleUnderlineUpdate();
+    _scheduleOverlayUpdate();
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -489,10 +534,17 @@ class _MushafPageState extends State<MushafPage> {
             child: SizedBox(
               width: double.infinity,
               child: CustomPaint(
-                painter: MushafDottedUnderlinePainter(
-                  segmentsListenable: _underlineNotifier,
+                painter: MushafWordMaskPainter(
+                  rectsListenable: _maskNotifier,
+                  color: AppColors.of(context).borderSubtle.withValues(
+                    alpha: 0.52,
+                  ),
                 ),
-                child: Text.rich(
+                child: CustomPaint(
+                  painter: MushafDottedUnderlinePainter(
+                    segmentsListenable: _underlineNotifier,
+                  ),
+                  child: Text.rich(
                   TextSpan(children: built.spans),
                   key: _textKey,
                   locale: const Locale("ar"),
@@ -531,12 +583,56 @@ class _MushafPageState extends State<MushafPage> {
                   ),
                 ),
               ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Paints individual rounded pill boxes over each hidden word in Self-Test mode.
+class MushafWordMaskPainter extends CustomPainter {
+  final ValueListenable<List<Rect>> rectsListenable;
+  final Color color;
+
+  MushafWordMaskPainter({
+    required this.rectsListenable,
+    required this.color,
+  }) : super(repaint: rectsListenable);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rects = rectsListenable.value;
+    if (rects.isEmpty) return;
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    for (final rect in rects) {
+      if (rect.width <= 3 || rect.height <= 4) continue;
+      final topInset = rect.height * 0.24;
+      final bottomInset = rect.height * 0.20;
+      final pill = Rect.fromLTRB(
+        rect.left + 1.5,
+        rect.top + topInset,
+        rect.right - 1.5,
+        rect.bottom - bottomInset,
+      );
+      if (pill.width <= 0 || pill.height <= 0) continue;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(pill, const Radius.circular(6)),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant MushafWordMaskPainter oldDelegate) =>
+      oldDelegate.rectsListenable != rectsListenable ||
+      oldDelegate.color != color;
 }
 
 /// Paints dotted underlines below word bounding boxes for [ObservationDisplayMode.underline].

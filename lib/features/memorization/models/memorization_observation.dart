@@ -13,7 +13,6 @@ export 'observation_type.dart';
 @immutable
 class MemorizationObservation {
   final int? id;
-  final int? sessionId;
   final int pageNumber;
   final WordPosition start;
   final WordPosition end;
@@ -27,7 +26,6 @@ class MemorizationObservation {
 
   const MemorizationObservation({
     this.id,
-    this.sessionId,
     required this.pageNumber,
     required this.start,
     required this.end,
@@ -44,7 +42,6 @@ class MemorizationObservation {
   /// computes [startGlobalAyah] / [endGlobalAyah] automatically.
   factory MemorizationObservation.normalized({
     int? id,
-    int? sessionId,
     required int pageNumber,
     required WordPosition a,
     required WordPosition b,
@@ -57,7 +54,6 @@ class MemorizationObservation {
     final ordered = a <= b ? (a, b) : (b, a);
     return MemorizationObservation(
       id: id,
-      sessionId: sessionId,
       pageNumber: pageNumber,
       start: ordered.$1,
       end: ordered.$2,
@@ -75,7 +71,6 @@ class MemorizationObservation {
 
   MemorizationObservation copyWith({
     int? id,
-    int? sessionId,
     int? pageNumber,
     WordPosition? start,
     WordPosition? end,
@@ -90,7 +85,6 @@ class MemorizationObservation {
   }) {
     return MemorizationObservation(
       id: id ?? this.id,
-      sessionId: sessionId ?? this.sessionId,
       pageNumber: pageNumber ?? this.pageNumber,
       start: start ?? this.start,
       end: end ?? this.end,
@@ -106,7 +100,6 @@ class MemorizationObservation {
 
   Map<String, Object?> toMap() => {
         if (id != null) 'id': id,
-        'session_id': sessionId,
         'page_number': pageNumber,
         'start_surah': start.surah,
         'start_verse': start.verse,
@@ -132,7 +125,6 @@ class MemorizationObservation {
     final rawMastered = (map['is_mastered'] as int?) ?? 0;
     return MemorizationObservation(
       id: map['id'] as int?,
-      sessionId: map['session_id'] as int?,
       pageNumber: map['page_number'] as int,
       start: WordPosition(
         surah: startSurah,

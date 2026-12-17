@@ -11,8 +11,11 @@ class MushafTopHud extends StatelessWidget {
   final String pageLabel;
   final String juzLabel;
   final bool isBookmarked;
+  final bool hasActiveSession;
+  final int activeSessionCount;
   final VoidCallback onOpenSettings;
   final VoidCallback? onToggleBookmark;
+  final VoidCallback? onTapSessionPill;
   final void Function(int tabIndex) onOpenIndex;
 
   const MushafTopHud({
@@ -22,8 +25,11 @@ class MushafTopHud extends StatelessWidget {
     required this.pageLabel,
     required this.juzLabel,
     this.isBookmarked = false,
+    this.hasActiveSession = false,
+    this.activeSessionCount = 0,
     required this.onOpenSettings,
     this.onToggleBookmark,
+    this.onTapSessionPill,
     required this.onOpenIndex,
   });
 
@@ -69,6 +75,13 @@ class MushafTopHud extends StatelessWidget {
                 ),
               ),
             ),
+            if (hasActiveSession) ...[
+              const SizedBox(width: 6),
+              _ActiveSessionPill(
+                count: activeSessionCount,
+                onTap: onTapSessionPill,
+              ),
+            ],
             const SizedBox(width: 6),
             _PageSpreadBookmarkButton(
               pageNumber: pageNumber,
@@ -77,6 +90,51 @@ class MushafTopHud extends StatelessWidget {
             ),
           ],
         ),
+    );
+  }
+}
+
+class _ActiveSessionPill extends StatelessWidget {
+  final int count;
+  final VoidCallback? onTap;
+
+  const _ActiveSessionPill({required this.count, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Material(
+      color: palette.accentGreen.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: palette.accentGreen,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                convertToArabicNumber('$count'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.accentGreen,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

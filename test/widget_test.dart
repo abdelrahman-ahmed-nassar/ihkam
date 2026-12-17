@@ -7,7 +7,10 @@ import 'package:ihkam/core/quran/qcf_text_helper.dart';
 import 'package:ihkam/core/quran/quran_metadata.dart';
 import 'package:ihkam/features/memorization/data/analytics_repository.dart';
 import 'package:ihkam/features/memorization/data/observation_repository.dart';
+import 'package:ihkam/features/memorization/data/session_repository.dart';
 import 'package:ihkam/features/memorization/models/memorization_observation.dart';
+import 'package:ihkam/features/memorization/models/review_session.dart';
+import 'package:ihkam/features/mushaf/controllers/mushaf_observation_controller.dart';
 import 'package:ihkam/features/memorization/utils/flashcard_text_helper.dart';
 import 'package:ihkam/features/memorization/utils/observation_text_helper.dart';
 import 'package:ihkam/features/mushaf/data/bookmark_repository.dart';
@@ -1769,5 +1772,122 @@ void main() {
     expect(afterRepeat.mostRepeated, hasLength(1));
     expect(afterRepeat.mostRepeated.first.repeatCount, 2);
     expect(afterRepeat.surahStats, hasLength(1));
+  });
+
+  test(
+      'Sessions and Daily Log track global observations without duplicating or isolating',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = MushafObservationController();
+    await controller.loadPage(3);
+
+    // 1. Create a global observation outside any session.
+    await controller.createObservation(
+      3,
+      const WordPosition(surah: 2, verse: 6, wordIndex: 0),
+      const WordPosition(surah: 2, verse: 6, wordIndex: 1),
+      ObservationType.mistake,
+      'خطأ قديم',
+    );
+    final globalObs = controller.observationsForPage(3).single;
+
+    // 2. Start a named session and repeat the old global observation + add a new one.
+    final session = await controller.startSession(
+      name: 'مراجعة البقرة',
+      startSurah: 2,
+      endSurah: 2,
+    );
+    expect(controller.activeSession?.id, session.id);
+
+    // By default while a session is active, Mushaf shows only observations touched in this session.
+    expect(controller.filterToActiveSession, isTrue);
+    expect(controller.observationsForPage(3), hasLength(0));
+
+    await controller.incrementRepeatCount(globalObs);
+    await controller.createObservation(
+      3,
+      const WordPosition(surah: 2, verse: 8, wordIndex: 0),
+      const WordPosition(surah: 2, verse: 8, wordIndex: 2),
+      ObservationType.hesitation,
+      null,
+    );
+
+    // Both observations were touched in this session, so both appear.
+    expect(controller.observationsForPage(3), hasLength(2));
+
+    // Toggling filterToActiveSession off shows all global observations.
+    controller.setFilterToActiveSession(false);
+    expect(controller.observationsForPage(3), hasLength(2));
+
+    // Session summary reflects both events (1 repeated + 1 created).
+    final summary = await SessionRepository.instance.getSessionSummary(session);
+    expect(summary.createdCount, 1);
+    expect(summary.repeatedCount, 1);
+    expect(summary.totalEvents, 2);
+
+    // Daily log automatically groups all 3 events under today's date.
+    final daily = await SessionRepository.instance.getDailyLog();
+    expect(daily, hasLength(1));
+    expect(daily.first.createdCount, 2);
+    expect(daily.first.repeatedCount, 1);
+
+    await controller.endActiveSession();
+    expect(controller.activeSession, isNull);
+    expect(controller.observationsForPage(3), hasLength(2));
+
+    // Reopening the session restores it as active with filterToActiveSession = true.
+    await SessionRepository.instance.reopenSession(session.id);
+    await controller.loadActiveSession();
+    expect(controller.activeSession?.id, session.id);
+    expect(controller.filterToActiveSession, isTrue);
+    expect(controller.observationsForPage(3), hasLength(2));
+    controller.dispose();
+  });
+
+  test('Self-test session mode reveals ayahs one by one and resets page',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = MushafObservationController();
+
+    final session = await controller.startSession(
+      name: 'تسميع ذاتي',
+      mode: SessionMode.selfTest,
+      startSurah: 1,
+      endSurah: 1,
+    );
+    expect(session.mode, SessionMode.selfTest);
+    expect(controller.isSelfTestActive, isTrue);
+    expect(controller.isAyahRevealed(1, 1), isFalse);
+
+    // Page 1 has Al-Fatiha ayahs 1..7.
+    for (var v = 1; v <= 7; v++) {
+      expect(controller.revealNextAyahForPage(1), isTrue);
+      expect(controller.isAyahRevealed(1, v), isTrue);
+    }
+    // All ayahs on page 1 are now revealed.
+    expect(controller.revealNextAyahForPage(1), isFalse);
+
+    // Hide page 1 again.
+    controller.hidePageAyahs(1);
+    expect(controller.isAyahRevealed(1, 1), isFalse);
+
+    // Switch active session to partner mode -> all ayahs become visible.
+    await controller.setActiveSessionMode(SessionMode.partner);
+    expect(controller.isSelfTestActive, isFalse);
+    expect(controller.isAyahRevealed(1, 1), isTrue);
+
+    // Edit active session (name, mode, and surah range).
+    await controller.updateActiveSession(
+      name: 'مراجعة الفاتحة والبقرة',
+      mode: SessionMode.selfTest,
+      startSurah: 1,
+      endSurah: 2,
+    );
+    expect(controller.activeSession?.name, 'مراجعة الفاتحة والبقرة');
+    expect(controller.activeSession?.endSurah, 2);
+    expect(controller.isSelfTestActive, isTrue);
+
+    await controller.endActiveSession();
+    controller.dispose();
   });
 }
