@@ -14,15 +14,28 @@ class AnalyticsRepository {
 
   static const AnalyticsRepository instance = AnalyticsRepository();
 
-  Future<AnalyticsSummary> loadSummary({ObservationType? filterType}) async {
+  Future<AnalyticsSummary> loadSummary({
+    ObservationType? filterType,
+    bool activeOnly = false,
+  }) async {
     final db = await _dbProvider().database;
-    final where = filterType != null ? 'WHERE category = ?' : '';
-    final args = filterType != null ? [filterType.key] : <Object?>[];
+    final conditions = <String>[];
+    final args = <Object?>[];
+    if (filterType != null) {
+      conditions.add('category = ?');
+      args.add(filterType.key);
+    }
+    if (activeOnly) {
+      conditions.add('is_mastered = 0');
+    }
+    final where =
+        conditions.isNotEmpty ? 'WHERE ${conditions.join(' AND ')}' : '';
 
-    // 1. Overall type breakdown (always across all types for the stacked bar).
+    // 1. Overall type breakdown (respects activeOnly when enabled).
+    final typeWhere = activeOnly ? 'WHERE is_mastered = 0' : '';
     final typeRows = await db.rawQuery(
       'SELECT category, COUNT(*) AS cnt FROM ${AppDatabase.tableObservations} '
-      'GROUP BY category',
+      '$typeWhere GROUP BY category',
     );
     final byType = <ObservationType, int>{};
     for (final row in typeRows) {
@@ -30,16 +43,29 @@ class AnalyticsRepository {
       byType[type] = (row['cnt'] as int?) ?? 0;
     }
 
-    // 2. Totals for active filter.
+    // 2. Totals for active filter (always includes masteredCount across filterType).
+    final totalsConditions = <String>[
+      if (filterType != null) 'category = ?',
+    ];
+    final totalsArgs = <Object?>[
+      if (filterType != null) filterType.key,
+    ];
+    final totalsWhere = totalsConditions.isNotEmpty
+        ? 'WHERE ${totalsConditions.join(' AND ')}'
+        : '';
     final totalsRow = (await db.rawQuery(
       'SELECT COUNT(*) AS total, '
+      'SUM(CASE WHEN is_mastered = 1 THEN 1 ELSE 0 END) AS mastered, '
+      'COALESCE(SUM(repeat_count), 0) AS repeats, '
       'COUNT(DISTINCT page_number) AS pages, '
       'COUNT(DISTINCT start_global_ayah) AS ayahs '
-      'FROM ${AppDatabase.tableObservations} $where',
-      args,
+      'FROM ${AppDatabase.tableObservations} $totalsWhere',
+      totalsArgs,
     ))
         .first;
     final totalObservations = (totalsRow['total'] as int?) ?? 0;
+    final masteredCount = (totalsRow['mastered'] as int?) ?? 0;
+    final totalRepeats = (totalsRow['repeats'] as int?) ?? 0;
     final affectedPages = (totalsRow['pages'] as int?) ?? 0;
     final affectedAyahs = (totalsRow['ayahs'] as int?) ?? 0;
 
@@ -102,33 +128,58 @@ class AnalyticsRepository {
     }).toList()
       ..sort((a, b) => b.totalCount.compareTo(a.totalCount));
 
+    // 6. Most repeated active spots (repeat_count >= 2).
+    final repeatConditions = <String>[
+      'is_mastered = 0',
+      'repeat_count >= 2',
+      if (filterType != null) 'category = ?',
+    ];
+    final repeatArgs = <Object?>[
+      if (filterType != null) filterType.key,
+    ];
+    final repeatRows = await db.query(
+      AppDatabase.tableObservations,
+      where: repeatConditions.join(' AND '),
+      whereArgs: repeatArgs,
+      orderBy: 'repeat_count DESC, id DESC',
+      limit: 5,
+    );
+    final mostRepeated = repeatRows.map(MemorizationObservation.fromMap).toList();
+
     return AnalyticsSummary(
       totalObservations: totalObservations,
+      masteredCount: masteredCount,
+      totalRepeats: totalRepeats,
       affectedAyahs: affectedAyahs,
       affectedPages: affectedPages,
       byType: byType,
       surahStats: surahStats,
       weakestPages: weakestPages.take(10).toList(),
       juzStats: juzStats,
+      mostRepeated: mostRepeated,
     );
   }
 
   Future<List<MemorizationObservation>> getObservationsForSurah(
     int surahId, {
     ObservationType? filterType,
+    bool activeOnly = false,
   }) async {
     final db = await _dbProvider().database;
-    final where = filterType != null
-        ? 'start_surah = ? AND category = ?'
-        : 'start_surah = ?';
-    final args = filterType != null
-        ? <Object?>[surahId, filterType.key]
-        : <Object?>[surahId];
+    final conditions = <String>['start_surah = ?'];
+    final args = <Object?>[surahId];
+    if (filterType != null) {
+      conditions.add('category = ?');
+      args.add(filterType.key);
+    }
+    if (activeOnly) {
+      conditions.add('is_mastered = 0');
+    }
     final rows = await db.query(
       AppDatabase.tableObservations,
-      where: where,
+      where: conditions.join(' AND '),
       whereArgs: args,
-      orderBy: 'start_verse ASC, start_word ASC',
+      orderBy: 'repeat_count DESC, start_verse ASC, start_word ASC',
     );
     return rows.map(MemorizationObservation.fromMap).toList();
   }

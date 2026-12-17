@@ -29,6 +29,7 @@ class _ObservationsPageState extends State<ObservationsPage> {
   Map<int, int> _surahCounts = const {};
   ObservationType? _selectedType;
   int? _selectedSurah;
+  bool? _masteryFilter;
   bool _loading = true;
 
   @override
@@ -85,6 +86,36 @@ class _ObservationsPageState extends State<ObservationsPage> {
     });
   }
 
+  Future<void> _incrementRepeat(MemorizationObservation observation) async {
+    final id = observation.id;
+    if (id == null) return;
+    final nextCount = await _repository.incrementRepeatCount(id);
+    if (!mounted) return;
+    setState(() {
+      _observations = [
+        for (final o in _observations)
+          if (o.id == id)
+            o.copyWith(repeatCount: nextCount, isMastered: false)
+          else
+            o,
+      ];
+    });
+  }
+
+  Future<void> _toggleMastered(MemorizationObservation observation) async {
+    final id = observation.id;
+    if (id == null) return;
+    final nextMastered = !observation.isMastered;
+    await _repository.setMastered(id, nextMastered);
+    if (!mounted) return;
+    setState(() {
+      _observations = [
+        for (final o in _observations)
+          if (o.id == id) o.copyWith(isMastered: nextMastered) else o,
+      ];
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,10 +146,14 @@ class _ObservationsPageState extends State<ObservationsPage> {
                 surahCounts: _surahCounts,
                 selectedType: _selectedType,
                 selectedSurah: _selectedSurah,
+                masteryFilter: _masteryFilter,
                 onSelectType: (t) => setState(() => _selectedType = t),
                 onSelectSurah: (s) => setState(() => _selectedSurah = s),
+                onSelectMastery: (m) => setState(() => _masteryFilter = m),
                 onSelectPage: (page) => Navigator.of(context).pop(page),
                 onDeleteObservation: _deleteObservation,
+                onIncrementRepeat: _incrementRepeat,
+                onToggleMastered: _toggleMastered,
               ),
             ),
           ],

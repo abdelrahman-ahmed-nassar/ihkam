@@ -213,7 +213,7 @@ class _QuranPageState extends State<QuranPage> {
   }
 
   Future<void> _openFlashcards() =>
-      _pushAndJumpIfSelected(const FlashcardsPage());
+      _pushAndJumpIfSelected(const FlashcardsPage(), reloadCache: true);
 
   Future<void> _openAnalytics() =>
       _pushAndJumpIfSelected(const AnalyticsPage());
@@ -346,6 +346,15 @@ class _QuranPageState extends State<QuranPage> {
                                   _controller.updateObservation,
                               onDeleteObservation:
                                   _controller.deleteObservation,
+                              onIncrementRepeat:
+                                  _controller.incrementRepeatCount,
+                              onSetMastered: _controller.setMastered,
+                              onFindOverlappingObservation: (a, b) =>
+                                  _controller.findOverlappingObservation(
+                                    page,
+                                    a,
+                                    b,
+                                  ),
                               onSelectAyahTarget: (target) =>
                                   _jumpAndOpenAyahSheet(
                                     pageNumber: target.pageNumber,

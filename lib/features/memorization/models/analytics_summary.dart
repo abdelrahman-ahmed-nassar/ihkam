@@ -1,4 +1,4 @@
-import 'observation_type.dart';
+import 'memorization_observation.dart';
 
 /// Per-category counts shared by overview, surah, page, and juz stats.
 typedef TypeCountMap = Map<ObservationType, int>;
@@ -50,20 +50,29 @@ class JuzStat {
 
 class AnalyticsSummary {
   final int totalObservations;
+  final int masteredCount;
+  final int totalRepeats;
   final int affectedAyahs;
   final int affectedPages;
   final TypeCountMap byType;
   final List<SurahStat> surahStats;
   final List<PageStat> weakestPages;
   final List<JuzStat> juzStats;
+  final List<MemorizationObservation> mostRepeated;
 
   const AnalyticsSummary({
     required this.totalObservations,
+    this.masteredCount = 0,
+    this.totalRepeats = 0,
     required this.affectedAyahs,
     required this.affectedPages,
     required this.byType,
     required this.surahStats,
     required this.weakestPages,
     required this.juzStats,
+    this.mostRepeated = const [],
   });
+
+  int get activeCount =>
+      (totalObservations - masteredCount).clamp(0, totalObservations);
 }

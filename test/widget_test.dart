@@ -1717,4 +1717,57 @@ void main() {
 
     await db.close();
   });
+
+  test('Observation lifecycle tracks repeatCount, mastery, and color grades',
+      () async {
+    final obsRepo = ObservationRepository.instance;
+    final created = await obsRepo.insertObservation(
+      MemorizationObservation.normalized(
+        pageNumber: 3,
+        a: const WordPosition(surah: 2, verse: 6, wordIndex: 0),
+        b: const WordPosition(surah: 2, verse: 6, wordIndex: 2),
+        type: ObservationType.mistake,
+      ),
+    );
+    expect(created.repeatCount, 1);
+    expect(created.isMastered, isFalse);
+
+    // Predefined color grades increase opacity with repeatCount.
+    final c1 = ObservationType.mistake.gradedMarkerColor(1);
+    final c2 = ObservationType.mistake.gradedMarkerColor(2);
+    final c3 = ObservationType.mistake.gradedMarkerColor(3);
+    final c5 = ObservationType.mistake.gradedMarkerColor(5);
+    expect(c1.a, lessThan(c2.a));
+    expect(c2.a, lessThan(c3.a));
+    expect(c3.a, lessThan(c5.a));
+
+    // Mark mastered, then verify AnalyticsRepository counts it.
+    await obsRepo.setMastered(created.id!, true);
+    var loaded = (await obsRepo.getObservationsForPage(3)).single;
+    expect(loaded.isMastered, isTrue);
+
+    final summary = await AnalyticsRepository.instance.loadSummary();
+    expect(summary.totalObservations, 1);
+    expect(summary.masteredCount, 1);
+    expect(summary.mostRepeated, isEmpty);
+
+    final activeOnlyBefore = await AnalyticsRepository.instance.loadSummary(
+      activeOnly: true,
+    );
+    expect(activeOnlyBefore.surahStats, isEmpty);
+
+    // Incrementing repeatCount reactivates mastered observation.
+    final nextCount = await obsRepo.incrementRepeatCount(created.id!);
+    expect(nextCount, 2);
+    loaded = (await obsRepo.getObservationsForPage(3)).single;
+    expect(loaded.repeatCount, 2);
+    expect(loaded.isMastered, isFalse);
+
+    final afterRepeat = await AnalyticsRepository.instance.loadSummary(
+      activeOnly: true,
+    );
+    expect(afterRepeat.mostRepeated, hasLength(1));
+    expect(afterRepeat.mostRepeated.first.repeatCount, 2);
+    expect(afterRepeat.surahStats, hasLength(1));
+  });
 }

@@ -30,6 +30,10 @@ Future<({int pageNumber, int surah, int verse})?> showAyahDetailSheet({
   ) onUpdateObservation,
   required Future<void> Function(MemorizationObservation observation)
       onDeleteObservation,
+  Future<void> Function(MemorizationObservation observation)?
+      onIncrementRepeat,
+  Future<void> Function(MemorizationObservation observation, bool isMastered)?
+      onSetMastered,
 }) {
   return showModalBottomSheet<({int pageNumber, int surah, int verse})>(
     context: context,
@@ -46,6 +50,8 @@ Future<({int pageNumber, int surah, int verse})?> showAyahDetailSheet({
       observationsListenable: observationsListenable,
       onUpdateObservation: onUpdateObservation,
       onDeleteObservation: onDeleteObservation,
+      onIncrementRepeat: onIncrementRepeat,
+      onSetMastered: onSetMastered,
     ),
   );
 }
@@ -63,6 +69,12 @@ class _AyahDetailContent extends StatelessWidget {
   ) onUpdateObservation;
   final Future<void> Function(MemorizationObservation observation)
       onDeleteObservation;
+  final Future<void> Function(MemorizationObservation observation)?
+      onIncrementRepeat;
+  final Future<void> Function(
+    MemorizationObservation observation,
+    bool isMastered,
+  )? onSetMastered;
 
   const _AyahDetailContent({
     required this.pageNumber,
@@ -72,6 +84,8 @@ class _AyahDetailContent extends StatelessWidget {
     required this.observationsListenable,
     required this.onUpdateObservation,
     required this.onDeleteObservation,
+    this.onIncrementRepeat,
+    this.onSetMastered,
   });
 
   @override
@@ -171,6 +185,8 @@ class _AyahDetailContent extends StatelessWidget {
                         observationsListenable: observationsListenable,
                         onUpdateObservation: onUpdateObservation,
                         onDeleteObservation: onDeleteObservation,
+                        onIncrementRepeat: onIncrementRepeat,
+                        onSetMastered: onSetMastered,
                       ),
                       AyahTafsirTab(surah: surah, verse: verse),
                       AyahMutashabihatTab(surah: surah, verse: verse),
@@ -199,6 +215,12 @@ class _AyahObservationsTab extends StatelessWidget {
   ) onUpdateObservation;
   final Future<void> Function(MemorizationObservation observation)
       onDeleteObservation;
+  final Future<void> Function(MemorizationObservation observation)?
+      onIncrementRepeat;
+  final Future<void> Function(
+    MemorizationObservation observation,
+    bool isMastered,
+  )? onSetMastered;
 
   const _AyahObservationsTab({
     required this.surah,
@@ -206,6 +228,8 @@ class _AyahObservationsTab extends StatelessWidget {
     required this.observationsListenable,
     required this.onUpdateObservation,
     required this.onDeleteObservation,
+    this.onIncrementRepeat,
+    this.onSetMastered,
   });
 
   @override
@@ -254,6 +278,12 @@ class _AyahObservationsTab extends StatelessWidget {
                 onDelete: () => onDeleteObservation(obs),
               ),
               onDelete: () => onDeleteObservation(obs),
+              onIncrementRepeat: onIncrementRepeat != null
+                  ? () => onIncrementRepeat!(obs)
+                  : null,
+              onToggleMastered: onSetMastered != null
+                  ? () => onSetMastered!(obs, !obs.isMastered)
+                  : null,
             );
           },
         );
@@ -266,11 +296,15 @@ class _AyahObservationCard extends StatelessWidget {
   final MemorizationObservation observation;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onIncrementRepeat;
+  final VoidCallback? onToggleMastered;
 
   const _AyahObservationCard({
     required this.observation,
     required this.onTap,
     required this.onDelete,
+    this.onIncrementRepeat,
+    this.onToggleMastered,
   });
 
   @override
@@ -298,11 +332,15 @@ class _AyahObservationCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: observation.type.markerColor,
+                      color: observation.type.gradedMarkerColor(
+                        observation.repeatCount,
+                      ),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      observation.type.labelAr,
+                      observation.repeatCount > 1
+                          ? '${observation.type.labelAr} • ×${observation.repeatCount}'
+                          : observation.type.labelAr,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -310,7 +348,77 @@ class _AyahObservationCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (observation.isMastered) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.accentGreen.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'متقن',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: palette.accentGreen,
+                        ),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
+                  if (onIncrementRepeat != null) ...[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: onIncrementRepeat,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: palette.borderSubtle),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '+١',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: palette.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  if (onToggleMastered != null) ...[
+                    IconButton(
+                      icon: Icon(
+                        observation.isMastered
+                            ? Icons.check_circle
+                            : Icons.check_circle_outline,
+                        size: 20,
+                        color: observation.isMastered
+                            ? palette.accentGreen
+                            : palette.mutedInk,
+                      ),
+                      tooltip: observation.isMastered
+                          ? 'إعادة للمراجعة'
+                          : 'تم الإتقان',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onToggleMastered,
+                    ),
+                    const SizedBox(width: 2),
+                  ],
                   Icon(
                     Icons.edit_outlined,
                     size: 18,

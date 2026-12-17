@@ -6,7 +6,7 @@ import '../quran/quran_metadata.dart';
 /// Central SQLite connection manager and schema lifecycle for the app.
 class AppDatabase {
   static const dbName = 'ihkam.db';
-  static const dbVersion = 8;
+  static const dbVersion = 9;
   static const tableObservations = 'observations';
   static const tableMutashabihatGroups = 'mutashabihat_groups';
   static const tableMutashabihatGroupItems = 'mutashabihat_group_items';
@@ -52,6 +52,8 @@ class AppDatabase {
               end_global_ayah INTEGER NOT NULL,
               category TEXT NOT NULL,
               note TEXT,
+              repeat_count INTEGER NOT NULL DEFAULT 1,
+              is_mastered INTEGER NOT NULL DEFAULT 0,
               created_at TEXT NOT NULL
             )
           ''');
@@ -150,12 +152,35 @@ class AppDatabase {
           if (oldVersion < 8) {
             await _createMutashabihatGroupTables(db);
           }
+          if (oldVersion < 9) {
+            await _ensureObservationLifecycleColumns(db);
+          }
+        },
+        onOpen: (db) async {
+          await _ensureObservationLifecycleColumns(db);
         },
       );
       _db = opened;
       return opened;
     } finally {
       _openingFuture = null;
+    }
+  }
+
+  Future<void> _ensureObservationLifecycleColumns(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info($tableObservations)');
+    final names = {for (final c in columns) c['name'] as String};
+    if (!names.contains('repeat_count')) {
+      await db.execute(
+        'ALTER TABLE $tableObservations '
+        'ADD COLUMN repeat_count INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+    if (!names.contains('is_mastered')) {
+      await db.execute(
+        'ALTER TABLE $tableObservations '
+        'ADD COLUMN is_mastered INTEGER NOT NULL DEFAULT 0',
+      );
     }
   }
 

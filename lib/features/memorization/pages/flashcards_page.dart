@@ -38,18 +38,24 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
   Future<void> _load() async {
     final items = await _repository.getAllObservations();
     if (!mounted) return;
-    final counts = <int, int>{};
-    for (final o in items) {
-      counts[o.start.surah] = (counts[o.start.surah] ?? 0) + 1;
-    }
     _allObservations = items;
-    _surahCounts = counts;
+    _surahCounts = _countActiveBySurah(items);
     _rebuildDeck();
     setState(() => _loading = false);
   }
 
+  Map<int, int> _countActiveBySurah(List<MemorizationObservation> items) {
+    final counts = <int, int>{};
+    for (final o in items) {
+      if (o.isMastered) continue;
+      counts[o.start.surah] = (counts[o.start.surah] ?? 0) + 1;
+    }
+    return counts;
+  }
+
   void _rebuildDeck() {
     _deck = _allObservations.where((o) {
+      if (o.isMastered) return false;
       if (_selectedSurah != null && o.start.surah != _selectedSurah) {
         return false;
       }
@@ -58,9 +64,52 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       }
       return true;
     }).toList()
-      ..shuffle();
+      ..shuffle()
+      ..sort((a, b) => b.repeatCount.compareTo(a.repeatCount));
     _revealed = false;
     _index = 0;
+  }
+
+  Future<void> _markRepeated(MemorizationObservation current) async {
+    final id = current.id;
+    if (id == null) return;
+    final nextCount = await _repository.incrementRepeatCount(id);
+    if (!mounted) return;
+    setState(() {
+      _allObservations = [
+        for (final o in _allObservations)
+          if (o.id == id)
+            o.copyWith(repeatCount: nextCount, isMastered: false)
+          else
+            o,
+      ];
+      _deck[_index] = current.copyWith(repeatCount: nextCount, isMastered: false);
+      if (_index < _deck.length - 1) {
+        _index++;
+        _revealed = false;
+      } else {
+        _revealed = false;
+      }
+    });
+  }
+
+  Future<void> _markMastered(MemorizationObservation current) async {
+    final id = current.id;
+    if (id == null) return;
+    await _repository.setMastered(id, true);
+    if (!mounted) return;
+    setState(() {
+      _allObservations = [
+        for (final o in _allObservations)
+          if (o.id == id) o.copyWith(isMastered: true) else o,
+      ];
+      _surahCounts = _countActiveBySurah(_allObservations);
+      _deck.removeAt(_index);
+      if (_index >= _deck.length && _deck.isNotEmpty) {
+        _index = _deck.length - 1;
+      }
+      _revealed = false;
+    });
   }
 
   void _goTo(int nextIndex) {
@@ -146,9 +195,14 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
     }
 
     if (_deck.isEmpty) {
+      final hasOnlyMastered = _selectedType == null &&
+          _selectedSurah == null &&
+          _allObservations.every((o) => o.isMastered);
       return Center(
         child: Text(
-          'لا توجد بطاقات مطابقة للتصفية الحالية',
+          hasOnlyMastered
+              ? 'أحسنت! تم إتقان جميع مواضع الإحكام الحالية.'
+              : 'لا توجد بطاقات مطابقة للتصفية الحالية',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 15,
@@ -171,7 +225,58 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
             onOpenInMushaf: () => Navigator.of(context).pop(current.pageNumber),
           ),
         ),
-        const SizedBox(height: 14),
+        if (_revealed) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: current.type.swatchColor,
+                    side: BorderSide(
+                      color: current.type.swatchColor.withValues(alpha: 0.4),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.repeat, size: 18),
+                  label: Text(
+                    'تكرر (+١) • ×${convertToArabicNumber('${current.repeatCount}')}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: () => _markRepeated(current),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: palette.accentGreen,
+                    side: BorderSide(
+                      color: palette.accentGreen.withValues(alpha: 0.5),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: const Text(
+                    'أُتقنتها',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () => _markMastered(current),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(

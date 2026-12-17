@@ -39,6 +39,35 @@ enum ObservationType {
     required this.swatchColor,
   });
 
+  /// Predefined highlight color graded by [repeatCount] (1..5+) so chronic
+  /// spots stand out while preserving QCF text readability.
+  Color gradedMarkerColor(int repeatCount) {
+    final alpha = switch (repeatCount) {
+      <= 1 => 0.18,
+      2 => 0.30,
+      <= 4 => 0.42,
+      _ => 0.55,
+    };
+    return swatchColor.withValues(alpha: alpha);
+  }
+
+  /// Predefined underline color graded by [repeatCount].
+  Color gradedUnderlineColor(int repeatCount) {
+    if (repeatCount <= 1) return swatchColor;
+    return Color.lerp(swatchColor, const Color(0xFF000000), 0.12 * (repeatCount.clamp(2, 5) - 1)) ??
+        swatchColor;
+  }
+
+  /// Predefined underline thickness graded by [repeatCount].
+  double gradedUnderlineWidth(int repeatCount) {
+    return switch (repeatCount) {
+      <= 1 => 2.0,
+      2 => 2.5,
+      <= 4 => 3.2,
+      _ => 3.8,
+    };
+  }
+
   static ObservationType fromKey(String key) {
     return ObservationType.values.firstWhere(
       (t) => t.key == key,

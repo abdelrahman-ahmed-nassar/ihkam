@@ -9,11 +9,16 @@ import 'observation_type_button.dart';
 
 /// Shows a bottom sheet to record an [ObservationType] and optional note for
 /// a selected word range `[a, b]` on [pageNumber].
-Future<({ObservationType type, String? note})?> showObservationPickerSheet({
+///
+/// When [overlappingObservation] is provided, offers a quick 1-tap action to
+/// increment its repeat count instead of creating a duplicate observation.
+Future<({ObservationType type, String? note, bool repeatExisting})?>
+    showObservationPickerSheet({
   required BuildContext context,
   required int pageNumber,
   required WordPosition a,
   required WordPosition b,
+  MemorizationObservation? overlappingObservation,
 }) {
   final preview = MemorizationObservation.normalized(
     pageNumber: pageNumber,
@@ -23,7 +28,8 @@ Future<({ObservationType type, String? note})?> showObservationPickerSheet({
   );
   final snippet = extractObservationQcfSnippet(preview);
 
-  return showModalBottomSheet<({ObservationType type, String? note})>(
+  return showModalBottomSheet<
+      ({ObservationType type, String? note, bool repeatExisting})>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.of(context).paperBg,
@@ -33,6 +39,7 @@ Future<({ObservationType type, String? note})?> showObservationPickerSheet({
     builder: (ctx) => _ObservationPickerContent(
       pageNumber: pageNumber,
       snippet: snippet,
+      overlappingObservation: overlappingObservation,
     ),
   );
 }
@@ -40,10 +47,12 @@ Future<({ObservationType type, String? note})?> showObservationPickerSheet({
 class _ObservationPickerContent extends StatefulWidget {
   final int pageNumber;
   final String snippet;
+  final MemorizationObservation? overlappingObservation;
 
   const _ObservationPickerContent({
     required this.pageNumber,
     required this.snippet,
+    this.overlappingObservation,
   });
 
   @override
@@ -87,6 +96,17 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
                   color: palette.ink,
                 ),
               ),
+              if (widget.overlappingObservation != null) ...[
+                const SizedBox(height: 10),
+                _RepeatExistingBanner(
+                  observation: widget.overlappingObservation!,
+                  onTap: () => Navigator.of(context).pop((
+                    type: widget.overlappingObservation!.type,
+                    note: null,
+                    repeatExisting: true,
+                  )),
+                ),
+              ],
               if (widget.snippet.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -114,7 +134,11 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
                       child: ObservationTypeButton(
                         type: type,
                         onTap: () => Navigator.of(context).pop(
-                          (type: type, note: _trimmedNote()),
+                          (
+                            type: type,
+                            note: _trimmedNote(),
+                            repeatExisting: false,
+                          ),
                         ),
                       ),
                     ),
@@ -124,6 +148,52 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
             ],
           ),
         ),
+    );
+  }
+}
+
+class _RepeatExistingBanner extends StatelessWidget {
+  final MemorizationObservation observation;
+  final VoidCallback onTap;
+
+  const _RepeatExistingBanner({
+    required this.observation,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final type = observation.type;
+    return Material(
+      color: type.gradedMarkerColor(observation.repeatCount),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(Icons.repeat, size: 18, color: type.swatchColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  observation.isMastered
+                      ? 'كان متقناً سابقاً (${type.labelAr} • ×${observation.repeatCount}) — إعادة تفعيل وتكرار (+١)'
+                      : 'مسجل مسبقاً (${type.labelAr} • ×${observation.repeatCount}) — تسجيل تكرار (+١)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+              Icon(Icons.add_circle_outline, size: 18, color: type.swatchColor),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -281,6 +281,40 @@ class ObservationRepository {
     mutashabihatLinksVersion.value++;
   }
 
+  /// Increments [repeat_count] by 1 and reactivates the observation if mastered.
+  Future<int> incrementRepeatCount(int id) async {
+    final db = await _dbProvider().database;
+    await db.rawUpdate(
+      '''
+      UPDATE ${AppDatabase.tableObservations}
+      SET repeat_count = repeat_count + 1,
+          is_mastered = 0
+      WHERE id = ?
+      ''',
+      [id],
+    );
+    final rows = await db.query(
+      AppDatabase.tableObservations,
+      columns: ['repeat_count'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 1;
+    return (rows.first['repeat_count'] as int?) ?? 1;
+  }
+
+  /// Marks an observation as mastered (`true`) or active (`false`).
+  Future<void> setMastered(int id, bool isMastered) async {
+    final db = await _dbProvider().database;
+    await db.update(
+      AppDatabase.tableObservations,
+      {'is_mastered': isMastered ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   static Future<void> _removeObservationFromAllGroups(
     Transaction txn,
     int obsId,

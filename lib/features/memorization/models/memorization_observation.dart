@@ -21,6 +21,8 @@ class MemorizationObservation {
   final int endGlobalAyah;
   final ObservationType type;
   final String? note;
+  final int repeatCount;
+  final bool isMastered;
   final DateTime createdAt;
 
   const MemorizationObservation({
@@ -33,6 +35,8 @@ class MemorizationObservation {
     required this.endGlobalAyah,
     required this.type,
     this.note,
+    this.repeatCount = 1,
+    this.isMastered = false,
     required this.createdAt,
   });
 
@@ -46,6 +50,8 @@ class MemorizationObservation {
     required WordPosition b,
     required ObservationType type,
     String? note,
+    int repeatCount = 1,
+    bool isMastered = false,
     DateTime? createdAt,
   }) {
     final ordered = a <= b ? (a, b) : (b, a);
@@ -59,6 +65,8 @@ class MemorizationObservation {
       endGlobalAyah: globalAyahId(ordered.$2.surah, ordered.$2.verse),
       type: type,
       note: note,
+      repeatCount: repeatCount < 1 ? 1 : repeatCount,
+      isMastered: isMastered,
       createdAt: createdAt ?? DateTime.now(),
     );
   }
@@ -76,6 +84,8 @@ class MemorizationObservation {
     ObservationType? type,
     String? note,
     bool clearNote = false,
+    int? repeatCount,
+    bool? isMastered,
     DateTime? createdAt,
   }) {
     return MemorizationObservation(
@@ -88,6 +98,8 @@ class MemorizationObservation {
       endGlobalAyah: endGlobalAyah ?? this.endGlobalAyah,
       type: type ?? this.type,
       note: clearNote ? null : (note ?? this.note),
+      repeatCount: repeatCount ?? this.repeatCount,
+      isMastered: isMastered ?? this.isMastered,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -106,6 +118,8 @@ class MemorizationObservation {
         'end_global_ayah': endGlobalAyah,
         'category': type.key,
         'note': note,
+        'repeat_count': repeatCount,
+        'is_mastered': isMastered ? 1 : 0,
         'created_at': createdAt.toIso8601String(),
       };
 
@@ -114,6 +128,8 @@ class MemorizationObservation {
     final startVerse = map['start_verse'] as int;
     final endSurah = map['end_surah'] as int;
     final endVerse = map['end_verse'] as int;
+    final rawRepeat = (map['repeat_count'] as int?) ?? 1;
+    final rawMastered = (map['is_mastered'] as int?) ?? 0;
     return MemorizationObservation(
       id: map['id'] as int?,
       sessionId: map['session_id'] as int?,
@@ -135,6 +151,8 @@ class MemorizationObservation {
           (map['end_global_ayah'] as int?) ?? globalAyahId(endSurah, endVerse),
       type: ObservationType.fromKey(map['category'] as String),
       note: map['note'] as String?,
+      repeatCount: rawRepeat < 1 ? 1 : rawRepeat,
+      isMastered: rawMastered != 0,
       createdAt: DateTime.parse(map['created_at'] as String),
     );
   }

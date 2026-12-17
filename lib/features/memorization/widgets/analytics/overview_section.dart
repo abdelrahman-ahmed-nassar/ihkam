@@ -30,6 +30,10 @@ class OverviewSection extends StatelessWidget {
                 value: convertToArabicNumber('${summary.totalObservations}'),
               ),
               _KpiTile(
+                label: 'تم إتقانها',
+                value: convertToArabicNumber('${summary.masteredCount}'),
+              ),
+              _KpiTile(
                 label: 'الآيات',
                 value: convertToArabicNumber('${summary.affectedAyahs}'),
               ),
@@ -39,6 +43,14 @@ class OverviewSection extends StatelessWidget {
               ),
             ],
           ),
+          if (summary.totalObservations > 0) ...[
+            const SizedBox(height: 12),
+            _MasteryProgressRow(
+              mastered: summary.masteredCount,
+              total: summary.totalObservations,
+              palette: palette,
+            ),
+          ],
           const SizedBox(height: 14),
           TypeStackedBar(byType: summary.byType, height: 10),
           const SizedBox(height: 12),
@@ -73,6 +85,60 @@ class OverviewSection extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MasteryProgressRow extends StatelessWidget {
+  final int mastered;
+  final int total;
+  final AppPalette palette;
+
+  const _MasteryProgressRow({
+    required this.mastered,
+    required this.total,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = total > 0 ? (mastered / total).clamp(0.0, 1.0) : 0.0;
+    final pct = (ratio * 100).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'نسبة الإتقان',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.mutedInk,
+              ),
+            ),
+            Text(
+              '${convertToArabicNumber('$pct')}٪ (${convertToArabicNumber('$mastered')} / ${convertToArabicNumber('$total')})',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: palette.accentGreen,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 7,
+            backgroundColor: palette.borderSubtle,
+            valueColor: AlwaysStoppedAnimation<Color>(palette.accentGreen),
+          ),
+        ),
+      ],
     );
   }
 }

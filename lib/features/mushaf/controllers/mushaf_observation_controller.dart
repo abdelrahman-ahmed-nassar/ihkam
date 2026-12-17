@@ -42,12 +42,31 @@ class MushafObservationController extends ChangeNotifier {
     }
     final all = _observationsByPage[page];
     if (all == null || all.isEmpty) return const [];
-    if (_visibleMarkerTypes.length == ObservationType.values.length) {
-      return all;
-    }
     return all
-        .where((o) => _visibleMarkerTypes.contains(o.type))
+        .where(
+          (o) => !o.isMastered && _visibleMarkerTypes.contains(o.type),
+        )
         .toList(growable: false);
+  }
+
+  /// Finds an observation on [page] overlapping `[start, end]` (including
+  /// mastered observations), preferring an active observation if both exist.
+  MemorizationObservation? findOverlappingObservation(
+    int page,
+    WordPosition start,
+    WordPosition end,
+  ) {
+    final all = _observationsByPage[page];
+    if (all == null || all.isEmpty) return null;
+    final ordered = start <= end ? (start, end) : (end, start);
+    MemorizationObservation? masteredMatch;
+    for (final obs in all) {
+      if (obs.start <= ordered.$2 && obs.end >= ordered.$1) {
+        if (!obs.isMastered) return obs;
+        masteredMatch ??= obs;
+      }
+    }
+    return masteredMatch;
   }
 
   Future<SharedPreferences> _getPrefs() async =>
@@ -205,6 +224,49 @@ class MushafObservationController extends ChangeNotifier {
     )..removeWhere((o) => o.id == id);
     _observationsByPage[observation.pageNumber] = list;
     notifyListeners();
+  }
+
+  Future<void> incrementRepeatCount(MemorizationObservation observation) async {
+    final id = observation.id;
+    if (id == null) return;
+    final nextCount = await _repository.incrementRepeatCount(id);
+    if (_disposed) return;
+    _updateCachedObservation(
+      observation.pageNumber,
+      id,
+      (o) => o.copyWith(repeatCount: nextCount, isMastered: false),
+    );
+  }
+
+  Future<void> setMastered(
+    MemorizationObservation observation,
+    bool isMastered,
+  ) async {
+    final id = observation.id;
+    if (id == null) return;
+    await _repository.setMastered(id, isMastered);
+    if (_disposed) return;
+    _updateCachedObservation(
+      observation.pageNumber,
+      id,
+      (o) => o.copyWith(isMastered: isMastered),
+    );
+  }
+
+  void _updateCachedObservation(
+    int pageNumber,
+    int id,
+    MemorizationObservation Function(MemorizationObservation) transform,
+  ) {
+    final list = List<MemorizationObservation>.from(
+      _observationsByPage[pageNumber] ?? const [],
+    );
+    final idx = list.indexWhere((o) => o.id == id);
+    if (idx != -1) {
+      list[idx] = transform(list[idx]);
+      _observationsByPage[pageNumber] = list;
+      notifyListeners();
+    }
   }
 
   void clearCacheAndReload(int currentPage) {

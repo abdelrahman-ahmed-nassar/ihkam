@@ -36,6 +36,16 @@ class MushafPage extends StatefulWidget {
   ) onUpdateObservation;
   final Future<void> Function(MemorizationObservation observation)
       onDeleteObservation;
+  final Future<void> Function(MemorizationObservation observation)?
+      onIncrementRepeat;
+  final Future<void> Function(
+    MemorizationObservation observation,
+    bool isMastered,
+  )? onSetMastered;
+  final MemorizationObservation? Function(
+    WordPosition start,
+    WordPosition end,
+  )? onFindOverlappingObservation;
   final ValueChanged<({int pageNumber, int surah, int verse})>?
       onSelectAyahTarget;
 
@@ -50,6 +60,9 @@ class MushafPage extends StatefulWidget {
     required this.onCreateObservation,
     required this.onUpdateObservation,
     required this.onDeleteObservation,
+    this.onIncrementRepeat,
+    this.onSetMastered,
+    this.onFindOverlappingObservation,
     this.onSelectAyahTarget,
   });
 
@@ -65,8 +78,8 @@ class _MushafPageState extends State<MushafPage> {
   List<WordSpanEntry> _verseEndEntries = const [];
   WordSelectionRange? _selection;
   late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
-  final ValueNotifier<List<({Rect rect, Color color})>> _underlineNotifier =
-      ValueNotifier(const []);
+  final ValueNotifier<List<({Rect rect, Color color, double dotRadius})>>
+      _underlineNotifier = ValueNotifier(const []);
 
   @override
   void initState() {
@@ -121,13 +134,15 @@ class _MushafPageState extends State<MushafPage> {
     return QcfPageData.forPage(pageNumber);
   }
 
-  TextStyle? _styleForObservationType(ObservationType type) {
+  TextStyle? _styleForObservation(MemorizationObservation obs) {
     switch (widget.displayMode) {
       case ObservationDisplayMode.off:
       case ObservationDisplayMode.underline:
         return null;
       case ObservationDisplayMode.markers:
-        return TextStyle(backgroundColor: type.markerColor);
+        return TextStyle(
+          backgroundColor: obs.type.gradedMarkerColor(obs.repeatCount),
+        );
     }
   }
 
@@ -157,16 +172,20 @@ class _MushafPageState extends State<MushafPage> {
         return;
       }
 
-      final segments = <({Rect rect, Color color})>[];
+      final segments = <({Rect rect, Color color, double dotRadius})>[];
       for (final box in boxes) {
-        ObservationType? matchedType;
+        MemorizationObservation? matchedObs;
         for (final obs in widget.observations) {
           if (obs.contains(box.position)) {
-            matchedType = obs.type;
+            matchedObs = obs;
           }
         }
-        if (matchedType == null) continue;
-        final color = matchedType.swatchColor;
+        if (matchedObs == null) continue;
+        final color = matchedObs.type.gradedUnderlineColor(
+          matchedObs.repeatCount,
+        );
+        final dotRadius =
+            matchedObs.type.gradedUnderlineWidth(matchedObs.repeatCount) * 0.55;
 
         if (segments.isNotEmpty) {
           final prev = segments.last;
@@ -176,15 +195,19 @@ class _MushafPageState extends State<MushafPage> {
               : prev.rect.left > box.rect.right
                   ? prev.rect.left - box.rect.right
                   : 0.0;
-          if (prev.color == color && sameLine && horizontalGap < 16.0) {
+          if (prev.color == color &&
+              prev.dotRadius == dotRadius &&
+              sameLine &&
+              horizontalGap < 16.0) {
             segments[segments.length - 1] = (
               rect: prev.rect.expandToInclude(box.rect),
               color: color,
+              dotRadius: dotRadius,
             );
             continue;
           }
         }
-        segments.add((rect: box.rect, color: color));
+        segments.add((rect: box.rect, color: color, dotRadius: dotRadius));
       }
 
       _underlineNotifier.value = segments;
@@ -196,13 +219,13 @@ class _MushafPageState extends State<MushafPage> {
       return TextStyle(backgroundColor: AppColors.of(context).selectionTint);
     }
     if (widget.displayMode == ObservationDisplayMode.off) return null;
-    ObservationType? matchedType;
+    MemorizationObservation? matchedObs;
     for (final obs in widget.observations) {
       if (obs.contains(pos)) {
-        matchedType = obs.type;
+        matchedObs = obs;
       }
     }
-    return matchedType != null ? _styleForObservationType(matchedType) : null;
+    return matchedObs != null ? _styleForObservation(matchedObs) : null;
   }
 
   TextStyle? _highlightStyleForVerseEnd(int surah, int verse, int wordCount) {
@@ -219,14 +242,14 @@ class _MushafPageState extends State<MushafPage> {
       return TextStyle(backgroundColor: AppColors.of(context).selectionTint);
     }
     if (widget.displayMode == ObservationDisplayMode.off) return null;
-    ObservationType? matchedType;
+    MemorizationObservation? matchedObs;
     for (final obs in widget.observations) {
       if (obs.contains(lastWord) &&
           (obs.end.surah > surah || obs.end.verse > verse)) {
-        matchedType = obs.type;
+        matchedObs = obs;
       }
     }
-    return matchedType != null ? _styleForObservationType(matchedType) : null;
+    return matchedObs != null ? _styleForObservation(matchedObs) : null;
   }
 
   WordPosition? _wordAtGlobalPosition(Offset globalPos) {
@@ -257,25 +280,50 @@ class _MushafPageState extends State<MushafPage> {
     final sel = _selection;
     if (sel == null) return;
 
+    final ordered = sel.start <= sel.end
+        ? (sel.start, sel.end)
+        : (sel.end, sel.start);
+    MemorizationObservation? overlapping;
+    if (widget.onIncrementRepeat != null) {
+      if (widget.onFindOverlappingObservation != null) {
+        overlapping = widget.onFindOverlappingObservation!(
+          ordered.$1,
+          ordered.$2,
+        );
+      } else {
+        for (final obs in widget.observations) {
+          if (obs.start <= ordered.$2 && obs.end >= ordered.$1) {
+            overlapping = obs;
+            break;
+          }
+        }
+      }
+    }
+
     final result = await showObservationPickerSheet(
       context: context,
       pageNumber: widget.pageNumber,
       a: sel.start,
       b: sel.end,
+      overlappingObservation: overlapping,
     );
     if (!mounted) return;
 
     setState(() => _selection = null);
 
     if (result != null) {
-      await widget.onCreateObservation(
-        sel.start,
-        sel.end,
-        result.type,
-        result.note,
-      );
-      if (result.type == ObservationType.mutashabihat && mounted) {
-        await _openGroupPickerForCreated(sel.start, sel.end);
+      if (result.repeatExisting && overlapping != null) {
+        await widget.onIncrementRepeat?.call(overlapping);
+      } else {
+        await widget.onCreateObservation(
+          sel.start,
+          sel.end,
+          result.type,
+          result.note,
+        );
+        if (result.type == ObservationType.mutashabihat && mounted) {
+          await _openGroupPickerForCreated(sel.start, sel.end);
+        }
       }
     }
   }
@@ -395,6 +443,8 @@ class _MushafPageState extends State<MushafPage> {
       observationsListenable: _observationsNotifier,
       onUpdateObservation: widget.onUpdateObservation,
       onDeleteObservation: widget.onDeleteObservation,
+      onIncrementRepeat: widget.onIncrementRepeat,
+      onSetMastered: widget.onSetMastered,
     );
     if (target != null) {
       widget.onSelectAyahTarget?.call(target);
@@ -491,7 +541,8 @@ class _MushafPageState extends State<MushafPage> {
 
 /// Paints dotted underlines below word bounding boxes for [ObservationDisplayMode.underline].
 class MushafDottedUnderlinePainter extends CustomPainter {
-  final ValueListenable<List<({Rect rect, Color color})>> segmentsListenable;
+  final ValueListenable<List<({Rect rect, Color color, double dotRadius})>>
+      segmentsListenable;
 
   MushafDottedUnderlinePainter({required this.segmentsListenable})
       : super(repaint: segmentsListenable);
@@ -501,12 +552,12 @@ class MushafDottedUnderlinePainter extends CustomPainter {
     final segments = segmentsListenable.value;
     if (segments.isEmpty) return;
 
-    const dotRadius = 1.25;
     const dotSpacing = 5.0;
     final paint = Paint()..style = PaintingStyle.fill;
 
     for (final segment in segments) {
       paint.color = segment.color;
+      final dotRadius = segment.dotRadius;
       final y = segment.rect.bottom - 8.0;
       for (var x = segment.rect.left + dotRadius;
           x <= segment.rect.right - dotRadius;
