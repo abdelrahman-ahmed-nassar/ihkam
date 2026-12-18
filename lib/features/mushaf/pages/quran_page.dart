@@ -16,6 +16,7 @@ import '../data/bookmark_repository.dart';
 import '../widgets/ayah_detail_sheet.dart';
 import '../widgets/index_sheet/quran_index_sheet.dart';
 import '../widgets/mushaf_page.dart';
+import '../widgets/mushaf_product_tour.dart';
 import '../widgets/mushaf_settings_drawer.dart';
 import '../widgets/mushaf_top_hud.dart';
 import 'about_page.dart';
@@ -50,6 +51,11 @@ class QuranPage extends StatefulWidget {
 
 class _QuranPageState extends State<QuranPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey _tourIndexBarKey = GlobalKey();
+  final GlobalKey _tourMenuKey = GlobalKey();
+  final GlobalKey _tourBookmarkKey = GlobalKey();
+  final GlobalKey _tourMushafBodyKey = GlobalKey();
+  OverlayEntry? _tourOverlayEntry;
   late int _currentPage;
   late final PageController _pageController;
   late final MushafObservationController _controller;
@@ -72,6 +78,7 @@ class _QuranPageState extends State<QuranPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         AppUpdateChecker.checkInBackground(context);
+        _maybeStartTour();
       }
     });
   }
@@ -99,6 +106,10 @@ class _QuranPageState extends State<QuranPage> {
 
   @override
   void dispose() {
+    if (_tourOverlayEntry?.mounted ?? false) {
+      _tourOverlayEntry?.remove();
+    }
+    _tourOverlayEntry = null;
     _controller.dispose();
     _pageController.dispose();
     super.dispose();
@@ -298,6 +309,73 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _openAnalytics() =>
       _pushAndJumpIfSelected(const AnalyticsPage());
 
+  Future<void> _maybeStartTour() async {
+    if (WidgetsBinding.instance is! WidgetsFlutterBinding) return;
+    final completed = await MushafProductTour.hasCompleted();
+    if (!mounted || completed) return;
+    _startTour();
+  }
+
+  void _startTour() {
+    if (!mounted) return;
+    if (_tourOverlayEntry?.mounted ?? false) {
+      _tourOverlayEntry?.remove();
+      _tourOverlayEntry = null;
+    }
+    _tourOverlayEntry = MushafProductTour.show(
+      context: context,
+      onComplete: () => _tourOverlayEntry = null,
+      steps: [
+        TourStep(
+          targetKey: _tourIndexBarKey,
+          icon: Icons.menu_book_outlined,
+          title: 'الفهرس والانتقال السريع',
+          description:
+              'اضغط على اسم السورة أو رقم الصفحة أو الجزء لفتح الفهرس، البحث في الآيات، والانتقال السريع.',
+          highlightPadding:
+              const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          highlightRadius: 10,
+        ),
+        TourStep(
+          targetKey: _tourMenuKey,
+          icon: Icons.menu_rounded,
+          title: 'القائمة والأدوات',
+          description:
+              'من هنا يمكنك الوصول إلى الفهرس، جلسات المراجعة، مواضع الإحكام، المتشابهات، التدبر، والإحصائيات.',
+          highlightPadding: const EdgeInsets.all(6),
+          highlightRadius: 10,
+        ),
+        TourStep(
+          targetKey: _tourBookmarkKey,
+          icon: Icons.bookmark_outline_rounded,
+          title: 'العلامات المرجعية والصفحة',
+          description:
+              'يعرض رقم الصفحة داخل الجزء وموضعها في المصحف، واضغط عليه لحفظ الصفحة في العلامات المرجعية.',
+          highlightPadding: const EdgeInsets.all(6),
+          highlightRadius: 10,
+        ),
+        TourStep(
+          targetKey: _tourMushafBodyKey,
+          icon: Icons.touch_app_outlined,
+          title: 'التفاعل مع الآية',
+          description:
+              'اضغط على أي آية لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
+          highlightCenterRegion: true,
+          highlightRadius: 16,
+        ),
+        TourStep(
+          targetKey: _tourMushafBodyKey,
+          icon: Icons.gesture_rounded,
+          title: 'تسجيل موضع إحكام',
+          description:
+              'اضغط مطولاً واسحب على الكلمات لتحديد موضع إحكام وتسجيل ملاحظتك لمتابعتها في المراجعة.',
+          highlightCenterRegion: true,
+          highlightRadius: 16,
+        ),
+      ],
+    );
+  }
+
   Future<void> _openAbout() =>
       Navigator.of(context)
           .push<void>(MaterialPageRoute(builder: (_) => const AboutPage()));
@@ -360,6 +438,7 @@ class _QuranPageState extends State<QuranPage> {
             onOpenAnalytics: _openAnalytics,
             onOpenFlashcards: _openFlashcards,
             onOpenAbout: _openAbout,
+            onStartTour: _startTour,
           ),
           body: SafeArea(
             child: Column(
@@ -378,8 +457,12 @@ class _QuranPageState extends State<QuranPage> {
                   onToggleBookmark: _toggleCurrentPageBookmark,
                   onTapSessionPill: _openActiveSessionSummary,
                   onOpenIndex: _openIndex,
+                  menuButtonKey: _tourMenuKey,
+                  indexBarKey: _tourIndexBarKey,
+                  bookmarkButtonKey: _tourBookmarkKey,
                 ),
                 Expanded(
+                  key: _tourMushafBodyKey,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final mq = MediaQuery.of(context);

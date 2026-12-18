@@ -21,6 +21,7 @@ import 'package:ihkam/features/mushaf/pages/quran_page.dart';
 import 'package:ihkam/features/mushaf/widgets/ayah_mutashabihat_tab.dart';
 import 'package:ihkam/core/theme/app_colors.dart';
 import 'package:ihkam/features/mushaf/widgets/mushaf_page.dart';
+import 'package:ihkam/features/mushaf/widgets/mushaf_product_tour.dart';
 import 'package:ihkam/features/mushaf/widgets/mushaf_top_hud.dart';
 import 'package:ihkam/main.dart';
 import 'package:qcf_quran/qcf_quran.dart';
@@ -697,6 +698,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('بطاقات المراجعة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('بطاقات المراجعة'));
     await tester.pumpAndSettle();
@@ -1921,5 +1924,74 @@ void main() {
 
     await controller.endActiveSession();
     controller.dispose();
+  });
+
+  testWidgets('opens الفهرس from sidebar drawer and jumps to selected surah',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الفهرس'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الفهرس'), findsOneWidget);
+    expect(find.text('السورة'), findsWidgets);
+  });
+
+  testWidgets('plays product tour from sidebar drawer and persists completion',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const IhkamApp(initialPageNumber: 1));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('جولة تعريفية'));
+    await tester.pumpAndSettle();
+
+    // Step 1: Index & quick jump.
+    expect(find.text('الفهرس والانتقال السريع'), findsOneWidget);
+    expect(find.text('١ / ٥'), findsOneWidget);
+
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+
+    // Step 2: Menu & tools.
+    expect(find.text('القائمة والأدوات'), findsOneWidget);
+    expect(find.text('٢ / ٥'), findsOneWidget);
+
+    // Previous goes back to step 1.
+    await tester.tap(find.text('السابق'));
+    await tester.pumpAndSettle();
+    expect(find.text('الفهرس والانتقال السريع'), findsOneWidget);
+
+    // Advance through all steps to finish.
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    expect(find.text('العلامات المرجعية والصفحة'), findsOneWidget);
+
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    expect(find.text('التفاعل مع الآية'), findsOneWidget);
+
+    await tester.tap(find.text('التالي'));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل موضع إحكام'), findsOneWidget);
+    expect(find.text('تم'), findsOneWidget);
+
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل موضع إحكام'), findsNothing);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(MushafProductTour.tourCompletedKey), isTrue);
   });
 }

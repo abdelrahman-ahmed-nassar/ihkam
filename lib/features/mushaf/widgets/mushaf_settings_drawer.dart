@@ -23,6 +23,7 @@ class MushafSettingsDrawer extends StatelessWidget {
   final VoidCallback onOpenAnalytics;
   final VoidCallback onOpenFlashcards;
   final VoidCallback onOpenAbout;
+  final VoidCallback? onStartTour;
 
   const MushafSettingsDrawer({
     super.key,
@@ -43,6 +44,7 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.onOpenAnalytics,
     required this.onOpenFlashcards,
     required this.onOpenAbout,
+    this.onStartTour,
   });
 
   @override
@@ -218,6 +220,16 @@ class MushafSettingsDrawer extends StatelessWidget {
                       onOpenFlashcards();
                     },
                   ),
+                  if (onStartTour != null)
+                    _buildNavTile(
+                      palette: palette,
+                      icon: Icons.help_outline_rounded,
+                      title: 'جولة تعريفية',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onStartTour!();
+                      },
+                    ),
                 ],
               ),
             ),

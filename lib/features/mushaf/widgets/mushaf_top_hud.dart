@@ -17,6 +17,9 @@ class MushafTopHud extends StatelessWidget {
   final VoidCallback? onToggleBookmark;
   final VoidCallback? onTapSessionPill;
   final void Function(int tabIndex) onOpenIndex;
+  final Key? menuButtonKey;
+  final Key? indexBarKey;
+  final Key? bookmarkButtonKey;
 
   const MushafTopHud({
     super.key,
@@ -31,6 +34,9 @@ class MushafTopHud extends StatelessWidget {
     this.onToggleBookmark,
     this.onTapSessionPill,
     required this.onOpenIndex,
+    this.menuButtonKey,
+    this.indexBarKey,
+    this.bookmarkButtonKey,
   });
 
   @override
@@ -41,6 +47,7 @@ class MushafTopHud extends StatelessWidget {
         child: Row(
           children: [
             IconButton(
+              key: menuButtonKey,
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -54,25 +61,32 @@ class MushafTopHud extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _HudTapItem(
-                  label: surahLabel,
-                  onTap: () => onOpenIndex(0),
-                ),
-              ),
-            ),
-            _HudTapItem(
-              label: pageLabel,
-              onTap: () => onOpenIndex(2),
-            ),
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: _HudTapItem(
-                  label: juzLabel,
-                  onTap: () => onOpenIndex(1),
-                ),
+              child: Row(
+                key: indexBarKey,
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _HudTapItem(
+                        label: surahLabel,
+                        onTap: () => onOpenIndex(0),
+                      ),
+                    ),
+                  ),
+                  _HudTapItem(
+                    label: pageLabel,
+                    onTap: () => onOpenIndex(2),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _HudTapItem(
+                        label: juzLabel,
+                        onTap: () => onOpenIndex(1),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (hasActiveSession) ...[
@@ -84,6 +98,7 @@ class MushafTopHud extends StatelessWidget {
             ],
             const SizedBox(width: 6),
             _PageSpreadBookmarkButton(
+              key: bookmarkButtonKey,
               pageNumber: pageNumber,
               isBookmarked: isBookmarked,
               onPressed: onToggleBookmark,
@@ -147,6 +162,7 @@ class _PageSpreadBookmarkButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   const _PageSpreadBookmarkButton({
+    super.key,
     required this.pageNumber,
     required this.isBookmarked,
     this.onPressed,
