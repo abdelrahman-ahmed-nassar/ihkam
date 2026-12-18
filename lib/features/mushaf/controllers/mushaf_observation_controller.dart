@@ -16,6 +16,7 @@ class MushafObservationController extends ChangeNotifier {
   static const showMarkersKey = 'show_markers';
   static const displayModeKey = 'observation_display_mode';
   static const visibleMarkerTypesKey = 'visible_marker_types';
+  static const showGharibKey = 'show_gharib_highlights';
 
   final ObservationRepository _repository;
   final SessionRepository _sessionRepository;
@@ -26,6 +27,7 @@ class MushafObservationController extends ChangeNotifier {
   ObservationDisplayMode _displayMode = ObservationDisplayMode.markers;
   Set<ObservationType> _visibleMarkerTypes =
       Set<ObservationType>.from(ObservationType.values);
+  bool _showGharib = false;
   ReviewSession? _activeSession;
   Set<int> _activeSessionObservationIds = {};
   bool _filterToActiveSession = true;
@@ -44,6 +46,8 @@ class MushafObservationController extends ChangeNotifier {
 
   Set<ObservationType> get visibleMarkerTypes =>
       Set.unmodifiable(_visibleMarkerTypes);
+
+  bool get showGharib => _showGharib;
 
   ReviewSession? get activeSession => _activeSession;
 
@@ -137,6 +141,12 @@ class MushafObservationController extends ChangeNotifier {
         _visibleMarkerTypes = parsed;
         changed = true;
       }
+    }
+
+    final savedShowGharib = prefs.getBool(showGharibKey);
+    if (savedShowGharib != null && savedShowGharib != _showGharib) {
+      _showGharib = savedShowGharib;
+      changed = true;
     }
 
     if (changed) notifyListeners();
@@ -309,6 +319,13 @@ class MushafObservationController extends ChangeNotifier {
       visibleMarkerTypesKey,
       updated.map((t) => t.key).toList(),
     );
+  }
+
+  Future<void> toggleGharib() async {
+    _showGharib = !_showGharib;
+    notifyListeners();
+    final prefs = await _getPrefs();
+    await prefs.setBool(showGharibKey, _showGharib);
   }
 
   Future<void> saveLastPage(int page) async {

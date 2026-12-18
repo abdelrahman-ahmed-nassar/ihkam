@@ -425,6 +425,8 @@ class _QuranPageState extends State<QuranPage> {
             onChangedDisplayMode: _controller.setDisplayMode,
             visibleMarkerTypes: _controller.visibleMarkerTypes,
             onToggleMarkerType: _controller.toggleMarkerType,
+            showGharib: _controller.showGharib,
+            onToggleGharib: _controller.toggleGharib,
             onOpenSettings: _openSettings,
             onStartOrOpenSession: _startOrOpenSession,
             onOpenSessionsHistory: _openSessionsHistory,
@@ -505,6 +507,7 @@ class _QuranPageState extends State<QuranPage> {
                                 page,
                               ),
                               displayMode: _controller.displayMode,
+                              showGharib: _controller.showGharib,
                               maskUnrevealedAyahs: _controller.isSelfTestActive,
                               revealedGlobalAyahs:
                                   _controller.revealedGlobalAyahs,

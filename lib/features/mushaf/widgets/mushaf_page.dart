@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
+import '../../../core/quran/qcf_text_helper.dart';
 import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../memorization/data/observation_repository.dart';
@@ -10,6 +11,7 @@ import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/widgets/mutashabihat_link_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
+import '../data/gharib_repository.dart';
 import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
 import 'ayah_detail_sheet.dart';
@@ -24,6 +26,8 @@ class MushafPage extends StatefulWidget {
   final double h;
   final List<MemorizationObservation> observations;
   final ObservationDisplayMode displayMode;
+  final bool showGharib;
+  final GharibRepository? gharibRepository;
   final bool maskUnrevealedAyahs;
   final Set<int> revealedGlobalAyahs;
   final Future<void> Function(
@@ -60,6 +64,8 @@ class MushafPage extends StatefulWidget {
     this.h = 1.0,
     this.observations = const [],
     this.displayMode = ObservationDisplayMode.markers,
+    this.showGharib = false,
+    this.gharibRepository,
     this.maskUnrevealedAyahs = false,
     this.revealedGlobalAyahs = const {},
     required this.onCreateObservation,
@@ -86,12 +92,17 @@ class _MushafPageState extends State<MushafPage> {
   final ValueNotifier<List<({Rect rect, Color color, double dotRadius})>>
       _underlineNotifier = ValueNotifier(const []);
   final ValueNotifier<List<Rect>> _maskNotifier = ValueNotifier(const []);
+  Map<String, List<WordIndexRange>> _gharibGlyphRanges = const {};
+  int _gharibLoadToken = 0;
 
   @override
   void initState() {
     super.initState();
     _pageData = _buildPageData(widget.pageNumber);
     _observationsNotifier = ValueNotifier(widget.observations);
+    if (widget.showGharib) {
+      _loadGharibForPage();
+    }
   }
 
   @override
@@ -115,6 +126,17 @@ class _MushafPageState extends State<MushafPage> {
       _pageData = _buildPageData(widget.pageNumber);
       _selection = null;
       _hitTester.invalidate();
+      _gharibGlyphRanges = const {};
+      if (widget.showGharib) {
+        _loadGharibForPage();
+      }
+    } else if (oldWidget.showGharib != widget.showGharib) {
+      if (widget.showGharib) {
+        _loadGharibForPage();
+      } else {
+        _gharibLoadToken++;
+        _gharibGlyphRanges = const {};
+      }
     } else if (oldWidget.sp != widget.sp ||
         oldWidget.h != widget.h ||
         oldWidget.theme != widget.theme) {
@@ -129,11 +151,78 @@ class _MushafPageState extends State<MushafPage> {
       });
     }
     if (oldWidget.displayMode != widget.displayMode ||
+        oldWidget.showGharib != widget.showGharib ||
         oldWidget.observations != widget.observations ||
         oldWidget.maskUnrevealedAyahs != widget.maskUnrevealedAyahs ||
         !setEquals(oldWidget.revealedGlobalAyahs, widget.revealedGlobalAyahs) ||
         oldWidget.pageNumber != widget.pageNumber) {
       _scheduleOverlayUpdate();
+    }
+  }
+
+  Future<void> _loadGharibForPage() async {
+    final token = ++_gharibLoadToken;
+    final repo = widget.gharibRepository ?? GharibRepository.instance;
+    final verses = _pageData.verses;
+    if (verses.isEmpty) return;
+
+    final resolved = <String, List<WordIndexRange>>{};
+    for (final v in verses) {
+      final uthmaniRanges = await repo.getWordRangesForAyah(v.surah, v.verse);
+      if (!mounted || token != _gharibLoadToken) return;
+      if (uthmaniRanges.isEmpty) continue;
+      final glyphRanges = mapUthmaniWordRangesToQcfGlyphRanges(
+        surah: v.surah,
+        verse: v.verse,
+        glyphCount: v.tokens.length,
+        wordRanges: uthmaniRanges,
+      );
+      if (glyphRanges.isNotEmpty) {
+        resolved['${v.surah}:${v.verse}'] = glyphRanges;
+      }
+    }
+
+    if (!mounted || token != _gharibLoadToken) return;
+    setState(() {
+      _gharibGlyphRanges = resolved;
+    });
+    _scheduleOverlayUpdate();
+  }
+
+  bool _isGharibWord(WordPosition pos) {
+    if (!widget.showGharib || _gharibGlyphRanges.isEmpty) return false;
+    final ranges = _gharibGlyphRanges['${pos.surah}:${pos.verse}'];
+    if (ranges == null) return false;
+    for (final r in ranges) {
+      if (r.contains(pos.wordIndex)) return true;
+    }
+    return false;
+  }
+
+  TextStyle? _styleForGharib() {
+    switch (widget.displayMode) {
+      case ObservationDisplayMode.off:
+      case ObservationDisplayMode.underline:
+        return null;
+      case ObservationDisplayMode.markers:
+        return TextStyle(
+          backgroundColor: GharibRepository.swatchColor.withValues(alpha: 0.18),
+        );
+      case ObservationDisplayMode.textColor:
+        const color = GharibRepository.swatchColor;
+        return TextStyle(
+          color: color,
+          shadows: [
+            Shadow(
+              color: color.withValues(alpha: 0.4),
+              offset: const Offset(0.25, 0),
+            ),
+            Shadow(
+              color: color.withValues(alpha: 0.4),
+              offset: const Offset(0, 0.25),
+            ),
+          ],
+        );
     }
   }
 
@@ -182,7 +271,8 @@ class _MushafPageState extends State<MushafPage> {
 
   void _scheduleOverlayUpdate() {
     final needUnderline = widget.displayMode == ObservationDisplayMode.underline &&
-        widget.observations.isNotEmpty;
+        (widget.observations.isNotEmpty ||
+            (widget.showGharib && _gharibGlyphRanges.isNotEmpty));
     final needMask = widget.maskUnrevealedAyahs;
 
     if (!needUnderline && _underlineNotifier.value.isNotEmpty) {
@@ -234,12 +324,21 @@ class _MushafPageState extends State<MushafPage> {
             matchedObs = obs;
           }
         }
-        if (matchedObs == null) continue;
-        final color = matchedObs.type.gradedUnderlineColor(
-          matchedObs.repeatCount,
-        );
-        final dotRadius =
-            matchedObs.type.gradedUnderlineWidth(matchedObs.repeatCount) * 0.55;
+        final Color color;
+        final double dotRadius;
+        if (matchedObs != null) {
+          color = matchedObs.type.gradedUnderlineColor(
+            matchedObs.repeatCount,
+          );
+          dotRadius =
+              matchedObs.type.gradedUnderlineWidth(matchedObs.repeatCount) *
+                  0.55;
+        } else if (_isGharibWord(box.position)) {
+          color = GharibRepository.swatchColor;
+          dotRadius = 2.0 * 0.55;
+        } else {
+          continue;
+        }
 
         if (segments.isNotEmpty) {
           final prev = segments.last;
@@ -282,7 +381,8 @@ class _MushafPageState extends State<MushafPage> {
         matchedObs = obs;
       }
     }
-    return matchedObs != null ? _styleForObservation(matchedObs) : null;
+    if (matchedObs != null) return _styleForObservation(matchedObs);
+    return _isGharibWord(pos) ? _styleForGharib() : null;
   }
 
   TextStyle? _highlightStyleForVerseEnd(int surah, int verse, int wordCount) {

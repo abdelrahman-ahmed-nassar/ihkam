@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/models/observation_type.dart';
+import '../data/gharib_repository.dart';
 
 /// Slide-out sidebar for Mushaf display and memorization settings.
 class MushafSettingsDrawer extends StatelessWidget {
@@ -10,6 +11,8 @@ class MushafSettingsDrawer extends StatelessWidget {
   final ValueChanged<ObservationDisplayMode> onChangedDisplayMode;
   final Set<ObservationType> visibleMarkerTypes;
   final ValueChanged<ObservationType> onToggleMarkerType;
+  final bool showGharib;
+  final VoidCallback? onToggleGharib;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onStartOrOpenSession;
   final VoidCallback? onOpenSessionsHistory;
@@ -31,6 +34,8 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.onChangedDisplayMode,
     required this.visibleMarkerTypes,
     required this.onToggleMarkerType,
+    this.showGharib = false,
+    this.onToggleGharib,
     this.onOpenSettings,
     this.onStartOrOpenSession,
     this.onOpenSessionsHistory,
@@ -114,22 +119,23 @@ class MushafSettingsDrawer extends StatelessWidget {
                     ),
                   ),
                   if (displayMode != ObservationDisplayMode.off)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      child: Row(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           for (
                             var i = 0;
                             i < ObservationType.values.length;
                             i++
-                          ) ...[
-                            if (i > 0) const SizedBox(width: 6),
+                          )
                             _buildTypeFilterChip(
                               palette,
                               ObservationType.values[i],
                             ),
-                          ],
+                          if (onToggleGharib != null)
+                            _buildGharibFilterChip(palette),
                         ],
                       ),
                     ),
@@ -358,6 +364,31 @@ class MushafSettingsDrawer extends StatelessWidget {
         color: selected ? type.swatchColor : palette.borderSubtle,
       ),
       onSelected: (_) => onToggleMarkerType(type),
+    );
+  }
+
+  Widget _buildGharibFilterChip(AppPalette palette) {
+    return FilterChip(
+      label: Text(
+        'غريب القرآن',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: showGharib ? FontWeight.w700 : FontWeight.w500,
+          color: showGharib ? Colors.white : palette.ink,
+        ),
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+      selected: showGharib,
+      selectedColor: GharibRepository.swatchColor,
+      backgroundColor: palette.cardBg,
+      showCheckmark: false,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+      side: BorderSide(
+        color: showGharib ? GharibRepository.swatchColor : palette.borderSubtle,
+      ),
+      onSelected: (_) => onToggleGharib?.call(),
     );
   }
 }

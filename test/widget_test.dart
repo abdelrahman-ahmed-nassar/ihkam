@@ -550,6 +550,14 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('الإحصائيات والتحليلات'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('الإحصائيات والتحليلات'));
     await tester.pumpAndSettle();
 
@@ -699,8 +707,14 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('بطاقات المراجعة'));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('بطاقات المراجعة'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('بطاقات المراجعة'));
     await tester.pumpAndSettle();
 

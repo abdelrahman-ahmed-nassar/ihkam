@@ -103,6 +103,13 @@ class AboutPage extends StatelessWidget {
               subtitle:
                   'التفاسير المعروضة متاحة مجانًا عبر Al Quran Cloud، ومنها التفسير الميسر الصادر عن مجمع الملك فهد لطباعة المصحف الشريف، وتفسير الطبري (جامع البيان) وغيره عبر واجهة Quran.com. تُنسب كل نسخة إلى مؤلفها كما يرد اسمها.',
             ),
+            const SizedBox(height: 10),
+            const _SourceTile(
+              title: 'غريب القرآن',
+              subtitle:
+                  'كتاب «الميسر في غريب القرآن» عبر المكتبة الشاملة للقرآن الكريم (QUL) من Tarteel AI:\n'
+                  'qul.tarteel.ai/resources/tafsir/519',
+            ),
           ],
         ),
       ),

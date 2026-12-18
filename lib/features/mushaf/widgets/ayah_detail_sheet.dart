@@ -8,12 +8,13 @@ import '../../../core/widgets/sheet_handle.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/utils/observation_text_helper.dart';
 import '../../memorization/widgets/observation_action_sheet.dart';
+import 'ayah_gharib_tab.dart';
 import 'ayah_mutashabihat_tab.dart';
 import 'ayah_tadabbur_tab.dart';
 import 'ayah_tafsir_tab.dart';
 
-/// Shows a modal bottom sheet for the tapped ayah with 4 tabs:
-/// observations in the ayah, Tafsir, Mutashabihat, and Tadabbur.
+/// Shows a modal bottom sheet for the tapped ayah with 5 tabs:
+/// observations in the ayah, Tafsir, Mutashabihat, Tadabbur, and Gharib al-Quran.
 /// Returns a target `(pageNumber, surah, verse)` if the user selects a similar
 /// ayah in the Mutashabihat tab.
 Future<({int pageNumber, int surah, int verse})?> showAyahDetailSheet({
@@ -112,7 +113,7 @@ class _AyahDetailContent extends StatelessWidget {
           child: SizedBox(
             height: sheetHeight,
           child: DefaultTabController(
-            length: 4,
+            length: 5,
             initialIndex: initialTabIndex,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,6 +175,7 @@ class _AyahDetailContent extends StatelessWidget {
                     Tab(text: 'التفسير'),
                     Tab(text: 'المتشابهات'),
                     Tab(text: 'التدبر'),
+                    Tab(text: 'غريب القرآن'),
                   ],
                 ),
                 Expanded(
@@ -191,6 +193,7 @@ class _AyahDetailContent extends StatelessWidget {
                       AyahTafsirTab(surah: surah, verse: verse),
                       AyahMutashabihatTab(surah: surah, verse: verse),
                       AyahTadabburTab(surah: surah, verse: verse),
+                      AyahGharibTab(surah: surah, verse: verse),
                     ],
                   ),
                 ),
