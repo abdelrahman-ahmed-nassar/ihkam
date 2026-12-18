@@ -2,6 +2,7 @@
 enum ObservationDisplayMode {
   off(key: 'off', labelAr: 'إيقاف'),
   markers(key: 'markers', labelAr: 'تظليل'),
+  textColor(key: 'text_color', labelAr: 'تلوين'),
   underline(key: 'underline', labelAr: 'تسطير');
 
   final String key;

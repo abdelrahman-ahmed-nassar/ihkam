@@ -17,3 +17,6 @@ https://community.itqan.dev/d/478
 
 # tarseekh
 https://community.itqan.dev/d/811
+
+# Quran memorizer
+https://quranmemorizer.com/

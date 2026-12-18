@@ -304,6 +304,38 @@ void main() {
     );
     expect(prefs.getBool(QuranPage.showMarkersKey), isTrue);
     expect(prefs.getString(QuranPage.displayModeKey), 'markers');
+
+    await tester.tap(find.text('تلوين'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<MushafPage>(find.byType(MushafPage)).observations,
+      hasLength(1),
+    );
+    expect(prefs.getBool(QuranPage.showMarkersKey), isTrue);
+    expect(prefs.getString(QuranPage.displayModeKey), 'text_color');
+
+    final richTexts = tester.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(MushafPage),
+        matching: find.byType(RichText),
+      ),
+    );
+    final coloredSpans = <TextSpan>[];
+    for (final richText in richTexts) {
+      final rootSpan = richText.text;
+      if (rootSpan is TextSpan) {
+        rootSpan.visitChildren((span) {
+          if (span is TextSpan &&
+              span.style?.color == ObservationType.mistake.gradedTextColor(1)) {
+            coloredSpans.add(span);
+          }
+          return true;
+        });
+      }
+    }
+    expect(coloredSpans, isNotEmpty);
+    expect(coloredSpans.every((s) => s.style?.backgroundColor == null), isTrue);
   });
 
   testWidgets('filters Mushaf markers by observation type in settings drawer', (

@@ -162,6 +162,21 @@ class _MushafPageState extends State<MushafPage> {
         return TextStyle(
           backgroundColor: obs.type.gradedMarkerColor(obs.repeatCount),
         );
+      case ObservationDisplayMode.textColor:
+        final color = obs.type.gradedTextColor(obs.repeatCount);
+        return TextStyle(
+          color: color,
+          shadows: [
+            Shadow(
+              color: color.withValues(alpha: 0.4),
+              offset: const Offset(0.25, 0),
+            ),
+            Shadow(
+              color: color.withValues(alpha: 0.4),
+              offset: const Offset(0, 0.25),
+            ),
+          ],
+        );
     }
   }
 

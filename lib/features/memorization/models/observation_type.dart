@@ -58,6 +58,9 @@ enum ObservationType {
         swatchColor;
   }
 
+  /// Predefined text color graded by [repeatCount] for text-coloring mode.
+  Color gradedTextColor(int repeatCount) => gradedUnderlineColor(repeatCount);
+
   /// Predefined underline thickness graded by [repeatCount].
   double gradedUnderlineWidth(int repeatCount) {
     return switch (repeatCount) {
