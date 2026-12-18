@@ -15,6 +15,7 @@ class MushafSettingsDrawer extends StatelessWidget {
   final VoidCallback? onOpenSessionsHistory;
   final bool hasActiveSession;
   final String? activeSessionName;
+  final VoidCallback onOpenIndex;
   final VoidCallback onOpenReviewList;
   final VoidCallback onOpenBookmarks;
   final VoidCallback onOpenMutashabihat;
@@ -34,6 +35,7 @@ class MushafSettingsDrawer extends StatelessWidget {
     this.onOpenSessionsHistory,
     this.hasActiveSession = false,
     this.activeSessionName,
+    required this.onOpenIndex,
     required this.onOpenReviewList,
     required this.onOpenBookmarks,
     required this.onOpenMutashabihat,
@@ -128,6 +130,15 @@ class MushafSettingsDrawer extends StatelessWidget {
                       ),
                     ),
                   Divider(color: palette.borderSubtle, height: 8),
+                  _buildNavTile(
+                    palette: palette,
+                    icon: Icons.menu_book_outlined,
+                    title: 'الفهرس',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenIndex();
+                    },
+                  ),
                   if (onStartOrOpenSession != null)
                     _buildNavTile(
                       palette: palette,

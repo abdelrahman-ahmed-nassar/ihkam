@@ -352,6 +352,7 @@ class _QuranPageState extends State<QuranPage> {
             onOpenSessionsHistory: _openSessionsHistory,
             hasActiveSession: _controller.activeSession != null,
             activeSessionName: _controller.activeSession?.name,
+            onOpenIndex: () => _openIndex(0),
             onOpenReviewList: _openObservations,
             onOpenBookmarks: _openBookmarks,
             onOpenMutashabihat: _openMutashabihat,
