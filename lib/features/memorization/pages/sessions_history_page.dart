@@ -121,11 +121,8 @@ class _SessionsHistoryPageState extends State<SessionsHistoryPage> {
             scrolledUnderElevation: 0,
             iconTheme: IconThemeData(color: palette.ink),
             title: Text(
-              'الجلسات والسجل',
-              style: TextStyle(
-                color: palette.ink,
-                fontWeight: FontWeight.w700,
-              ),
+              'جلسات المراجعة',
+              style: TextStyle(color: palette.ink, fontWeight: FontWeight.w700),
             ),
             bottom: TabBar(
               labelColor: palette.accentGreen,
@@ -254,8 +251,9 @@ class _SessionsTab extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: palette.accentGreen
-                                      .withValues(alpha: 0.14),
+                                  color: palette.accentGreen.withValues(
+                                    alpha: 0.14,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
@@ -318,10 +316,7 @@ class _DailyLogTab extends StatelessWidget {
   final List<DailyLogGroup> groups;
   final ValueChanged<int> onJumpToPage;
 
-  const _DailyLogTab({
-    required this.groups,
-    required this.onJumpToPage,
-  });
+  const _DailyLogTab({required this.groups, required this.onJumpToPage});
 
   String _formatDateLabel(DateTime date) {
     final now = DateTime.now();
@@ -375,10 +370,7 @@ class _DailyLogTab extends StatelessWidget {
                 const Spacer(),
                 Text(
                   'جديد ${convertToArabicNumber('${group.createdCount}')} • تكرار ${convertToArabicNumber('${group.repeatedCount}')} • إتقان ${convertToArabicNumber('${group.masteredCount}')}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: palette.mutedInk,
-                  ),
+                  style: TextStyle(fontSize: 12, color: palette.mutedInk),
                 ),
               ],
             ),
@@ -400,9 +392,8 @@ class _DailyLogTab extends StatelessWidget {
                       ),
                     _DailyEntryRow(
                       entry: group.entries[i],
-                      onTap: () => onJumpToPage(
-                        group.entries[i].observation.pageNumber,
-                      ),
+                      onTap: () =>
+                          onJumpToPage(group.entries[i].observation.pageNumber),
                     ),
                   ],
                 ],

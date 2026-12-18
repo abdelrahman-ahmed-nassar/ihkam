@@ -119,9 +119,11 @@ class MushafSettingsDrawer extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                       child: Row(
                         children: [
-                          for (var i = 0;
-                              i < ObservationType.values.length;
-                              i++) ...[
+                          for (
+                            var i = 0;
+                            i < ObservationType.values.length;
+                            i++
+                          ) ...[
                             if (i > 0) const SizedBox(width: 6),
                             _buildTypeFilterChip(
                               palette,
@@ -160,7 +162,7 @@ class MushafSettingsDrawer extends StatelessWidget {
                     _buildNavTile(
                       palette: palette,
                       icon: Icons.history_rounded,
-                      title: 'الجلسات والسجل',
+                      title: 'جلسات المراجعة',
                       onTap: () {
                         Navigator.of(context).pop();
                         onOpenSessionsHistory!();
@@ -284,11 +286,7 @@ class MushafSettingsDrawer extends StatelessWidget {
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_left,
-              color: palette.mutedInk,
-              size: 20,
-            ),
+            Icon(Icons.chevron_left, color: palette.mutedInk, size: 20),
           ],
         ),
       ),
@@ -326,8 +324,7 @@ class MushafSettingsDrawer extends StatelessWidget {
                       fontWeight: displayMode == mode
                           ? FontWeight.w700
                           : FontWeight.w500,
-                      color:
-                          displayMode == mode ? Colors.white : palette.ink,
+                      color: displayMode == mode ? Colors.white : palette.ink,
                     ),
                   ),
                 ),
