@@ -2008,4 +2008,47 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(MushafProductTour.tourCompletedKey), isTrue);
   });
+
+  test(
+    'MushafObservationController suppresses empty loadPage notifications and caches filtered lists',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = MushafObservationController();
+      var globalNotifications = 0;
+      var page10Notifications = 0;
+      var page11Notifications = 0;
+      controller.addListener(() => globalNotifications++);
+      controller.pageListenable(10).addListener(() => page10Notifications++);
+      controller.pageListenable(11).addListener(() => page11Notifications++);
+
+      // Loading an empty page should not emit redundant rebuild notifications.
+      await controller.loadPage(10);
+      expect(globalNotifications, 0);
+      expect(page10Notifications, 0);
+      expect(identical(controller.observationsForPage(10), controller.observationsForPage(10)), isTrue);
+
+      // Creating an observation on page 10 notifies only page 10 (not page 11).
+      await controller.createObservation(
+        10,
+        const WordPosition(surah: 2, verse: 62, wordIndex: 0),
+        const WordPosition(surah: 2, verse: 62, wordIndex: 1),
+        ObservationType.mistake,
+        null,
+      );
+      expect(page10Notifications, 1);
+      expect(page11Notifications, 0);
+
+      final cachedA = controller.observationsForPage(10);
+      final cachedB = controller.observationsForPage(10);
+      expect(identical(cachedA, cachedB), isTrue);
+      expect(cachedA, hasLength(1));
+
+      // Reloading unchanged page 10 from DB should not emit extra notifications.
+      final prevPage10 = page10Notifications;
+      await controller.loadPage(10);
+      expect(page10Notifications, prevPage10);
+
+      controller.dispose();
+    },
+  );
 }

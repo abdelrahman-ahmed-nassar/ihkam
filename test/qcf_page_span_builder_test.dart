@@ -124,4 +124,77 @@ void main() {
       expect(plain577[v74End.endOffset], isNot('\n'));
     },
   );
+
+  test('QcfPageData.forPage caches page instances and handles invalid bounds', () {
+    final first = QcfPageData.forPage(194);
+    final second = QcfPageData.forPage(194);
+    expect(identical(first, second), isTrue);
+
+    final invalid = QcfPageData.forPage(0);
+    expect(invalid.verses, isEmpty);
+  });
+
+  testWidgets(
+    'buildQcfPageSpans coalesces consecutive unstyled glyphs while preserving word offsets',
+    (tester) async {
+      final pageData = QcfPageData.forPage(3);
+      late ({
+        List<InlineSpan> spans,
+        List<WordSpanEntry> wordEntries,
+        List<WordSpanEntry> verseEndEntries,
+      }) unstyled;
+      late ({
+        List<InlineSpan> spans,
+        List<WordSpanEntry> wordEntries,
+        List<WordSpanEntry> verseEndEntries,
+      }) styled;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              unstyled = buildQcfPageSpans(
+                context: context,
+                pageData: pageData,
+                theme: const QcfThemeData(),
+                sp: 1.0,
+                h: 1.0,
+                wordHighlightStyle: (_) => null,
+                verseEndHighlightStyle: (_, _, _) => null,
+              );
+              styled = buildQcfPageSpans(
+                context: context,
+                pageData: pageData,
+                theme: const QcfThemeData(),
+                sp: 1.0,
+                h: 1.0,
+                wordHighlightStyle: (pos) => pos.wordIndex == 0
+                    ? const TextStyle(backgroundColor: Colors.amber)
+                    : null,
+                verseEndHighlightStyle: (_, _, _) => null,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      // Coalescing dramatically reduces span count below total word count.
+      expect(unstyled.wordEntries.length, greaterThan(50));
+      expect(unstyled.spans.length, lessThan(unstyled.wordEntries.length ~/ 2));
+
+      // Plain text and hit-test offsets match identically with or without styling.
+      final plainUnstyled = TextSpan(children: unstyled.spans).toPlainText();
+      final plainStyled = TextSpan(children: styled.spans).toPlainText();
+      expect(plainUnstyled, plainStyled);
+      expect(unstyled.wordEntries.length, styled.wordEntries.length);
+      for (var i = 0; i < unstyled.wordEntries.length; i++) {
+        final u = unstyled.wordEntries[i];
+        final s = styled.wordEntries[i];
+        expect(u.startOffset, s.startOffset);
+        expect(u.endOffset, s.endOffset);
+        expect(u.position, s.position);
+      }
+    },
+  );
 }

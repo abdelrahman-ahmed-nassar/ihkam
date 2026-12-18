@@ -61,6 +61,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color verseTextColor;
   final Color verseNumberColor;
   final ColorFilter? headerFrameFilter;
+  final Color? headerFrameTint;
 
   const AppPalette({
     required this.brightness,
@@ -75,6 +76,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.verseTextColor,
     required this.verseNumberColor,
     this.headerFrameFilter,
+    this.headerFrameTint,
   });
 
   bool get isDark => brightness == Brightness.dark;
@@ -105,6 +107,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFD32F2F),
     verseTextColor: Color(0xFF000000),
     verseNumberColor: Color(0xFF5D6D36),
+    headerFrameTint: Color(0xFFEAE8D5),
     headerFrameFilter: ColorFilter.mode(
       Color(0xFFEAE8D5),
       BlendMode.modulate,
@@ -123,6 +126,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFD32F2F),
     verseTextColor: Color(0xFF000000),
     verseNumberColor: Color(0xFF2E7D4F),
+    headerFrameTint: Color(0xFFC5E3CC),
     headerFrameFilter: ColorFilter.mode(
       Color(0xFFC5E3CC),
       BlendMode.modulate,
@@ -141,6 +145,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFD32F2F),
     verseTextColor: Color(0xFF000000),
     verseNumberColor: Color(0xFF8B5E3C),
+    headerFrameTint: Color(0xFFE6DCEB),
     headerFrameFilter: ColorFilter.mode(
       Color(0xFFE6DCEB),
       BlendMode.modulate,
@@ -159,6 +164,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFD32F2F),
     verseTextColor: Color(0xFF000000),
     verseNumberColor: Color(0xFF2B6CB0),
+    headerFrameTint: Color(0xFFBFDDF2),
     headerFrameFilter: ColorFilter.mode(
       Color(0xFFBFDDF2),
       BlendMode.modulate,
@@ -218,6 +224,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? verseTextColor,
     Color? verseNumberColor,
     ColorFilter? headerFrameFilter,
+    Color? headerFrameTint,
   }) {
     return AppPalette(
       brightness: brightness ?? this.brightness,
@@ -232,6 +239,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       verseTextColor: verseTextColor ?? this.verseTextColor,
       verseNumberColor: verseNumberColor ?? this.verseNumberColor,
       headerFrameFilter: headerFrameFilter ?? this.headerFrameFilter,
+      headerFrameTint: headerFrameTint ?? this.headerFrameTint,
     );
   }
 
@@ -252,6 +260,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       verseNumberColor:
           Color.lerp(verseNumberColor, other.verseNumberColor, t)!,
       headerFrameFilter: t < 0.5 ? headerFrameFilter : other.headerFrameFilter,
+      headerFrameTint: Color.lerp(headerFrameTint, other.headerFrameTint, t),
     );
   }
 }

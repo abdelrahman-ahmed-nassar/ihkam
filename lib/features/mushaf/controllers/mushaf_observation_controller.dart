@@ -21,6 +21,8 @@ class MushafObservationController extends ChangeNotifier {
   final ObservationRepository _repository;
   final SessionRepository _sessionRepository;
   final Map<int, List<MemorizationObservation>> _observationsByPage = {};
+  final Map<int, List<MemorizationObservation>> _filteredByPage = {};
+  final Map<int, ValueNotifier<int>> _pageNotifiers = {};
   final Set<int> _loadingPages = {};
 
   SharedPreferences? _prefs;
@@ -64,16 +66,43 @@ class MushafObservationController extends ChangeNotifier {
     return _revealedGlobalAyahs.contains(globalAyahId(surah, verse));
   }
 
+  /// Page-scoped listenable that notifies only when [page]'s visible
+  /// observations, display settings, or revealed ayahs change.
+  ValueListenable<int> pageListenable(int page) =>
+      _pageNotifiers.putIfAbsent(page, () => ValueNotifier<int>(0));
+
+  void _bumpPage(int page) {
+    final notifier = _pageNotifiers[page];
+    if (notifier != null) {
+      notifier.value = notifier.value + 1;
+    }
+  }
+
+  void _invalidateAllPages() {
+    _filteredByPage.clear();
+    for (final notifier in _pageNotifiers.values) {
+      notifier.value = notifier.value + 1;
+    }
+  }
+
+  void _invalidatePage(int page) {
+    _filteredByPage.remove(page);
+    _bumpPage(page);
+  }
+
   List<MemorizationObservation> observationsForPage(int page) {
     if (_displayMode == ObservationDisplayMode.off ||
         _visibleMarkerTypes.isEmpty) {
       return const [];
     }
+    final cached = _filteredByPage[page];
+    if (cached != null) return cached;
+
     final all = _observationsByPage[page];
     if (all == null || all.isEmpty) return const [];
     final restrictToSession =
         _activeSession != null && _filterToActiveSession;
-    return all
+    final filtered = all
         .where(
           (o) =>
               !o.isMastered &&
@@ -82,6 +111,11 @@ class MushafObservationController extends ChangeNotifier {
                   _activeSessionObservationIds.contains(o.id)),
         )
         .toList(growable: false);
+    final result = filtered.isEmpty
+        ? const <MemorizationObservation>[]
+        : List<MemorizationObservation>.unmodifiable(filtered);
+    _filteredByPage[page] = result;
+    return result;
   }
 
   /// Finds an observation on [page] overlapping `[start, end]` (including
@@ -149,7 +183,10 @@ class MushafObservationController extends ChangeNotifier {
       changed = true;
     }
 
-    if (changed) notifyListeners();
+    if (changed) {
+      _invalidateAllPages();
+      notifyListeners();
+    }
     await loadActiveSession();
   }
 
@@ -166,7 +203,10 @@ class MushafObservationController extends ChangeNotifier {
         _activeSessionObservationIds = {};
         _filterToActiveSession = false;
       }
-      if (!_disposed) notifyListeners();
+      if (!_disposed) {
+        _invalidateAllPages();
+        notifyListeners();
+      }
     } catch (_) {
       // Ignore if DB is unavailable during isolated widget tests.
     }
@@ -189,6 +229,7 @@ class MushafObservationController extends ChangeNotifier {
       _activeSessionObservationIds = {};
       _revealedGlobalAyahs = {};
       _filterToActiveSession = true;
+      _invalidateAllPages();
       notifyListeners();
     }
     return session;
@@ -200,6 +241,7 @@ class MushafObservationController extends ChangeNotifier {
     await _sessionRepository.updateSessionMode(session.id, mode);
     if (!_disposed) {
       _activeSession = session.copyWith(mode: mode);
+      _invalidateAllPages();
       notifyListeners();
     }
   }
@@ -230,6 +272,7 @@ class MushafObservationController extends ChangeNotifier {
         endSurah: endSurah ?? startSurah,
         clearEndSurah: startSurah == null && endSurah == null,
       );
+      _invalidateAllPages();
       notifyListeners();
     }
   }
@@ -246,7 +289,7 @@ class MushafObservationController extends ChangeNotifier {
         final id = globalAyahId(surah, v);
         if (!_revealedGlobalAyahs.contains(id)) {
           _revealedGlobalAyahs = {..._revealedGlobalAyahs, id};
-          notifyListeners();
+          _bumpPage(pageNumber);
           return true;
         }
       }
@@ -270,7 +313,7 @@ class MushafObservationController extends ChangeNotifier {
     }
     if (changed) {
       _revealedGlobalAyahs = updated;
-      notifyListeners();
+      _bumpPage(pageNumber);
     }
   }
 
@@ -283,6 +326,7 @@ class MushafObservationController extends ChangeNotifier {
       _activeSessionObservationIds = {};
       _revealedGlobalAyahs = {};
       _filterToActiveSession = false;
+      _invalidateAllPages();
       notifyListeners();
     }
     return session;
@@ -291,12 +335,14 @@ class MushafObservationController extends ChangeNotifier {
   void setFilterToActiveSession(bool value) {
     if (_filterToActiveSession == value) return;
     _filterToActiveSession = value;
+    _invalidateAllPages();
     notifyListeners();
   }
 
   Future<void> setDisplayMode(ObservationDisplayMode mode) async {
     if (mode == _displayMode) return;
     _displayMode = mode;
+    _invalidateAllPages();
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setString(displayModeKey, mode.key);
@@ -313,6 +359,7 @@ class MushafObservationController extends ChangeNotifier {
       updated.add(type);
     }
     _visibleMarkerTypes = updated;
+    _invalidateAllPages();
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setStringList(
@@ -323,6 +370,7 @@ class MushafObservationController extends ChangeNotifier {
 
   Future<void> toggleGharib() async {
     _showGharib = !_showGharib;
+    _invalidateAllPages();
     notifyListeners();
     final prefs = await _getPrefs();
     await prefs.setBool(showGharibKey, _showGharib);
@@ -349,11 +397,44 @@ class MushafObservationController extends ChangeNotifier {
     try {
       final items = await _repository.getObservationsForPage(page);
       if (_disposed) return;
-      _observationsByPage[page] = items;
-      notifyListeners();
+      final previous = _observationsByPage[page];
+      if (items.isEmpty && (previous == null || previous.isEmpty)) {
+        _observationsByPage[page] = const [];
+        _filteredByPage[page] = const [];
+        return;
+      }
+      if (previous != null && _observationListsEqual(previous, items)) {
+        return;
+      }
+      _observationsByPage[page] = List<MemorizationObservation>.unmodifiable(
+        items,
+      );
+      _invalidatePage(page);
     } finally {
       _loadingPages.remove(page);
     }
+  }
+
+  static bool _observationListsEqual(
+    List<MemorizationObservation> a,
+    List<MemorizationObservation> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.type != y.type ||
+          x.note != y.note ||
+          x.repeatCount != y.repeatCount ||
+          x.isMastered != y.isMastered ||
+          x.start != y.start ||
+          x.end != y.end) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> createObservation(
@@ -390,7 +471,8 @@ class MushafObservationController extends ChangeNotifier {
     final list = List<MemorizationObservation>.from(
       _observationsByPage[page] ?? const [],
     )..add(created);
-    _observationsByPage[page] = list;
+    _observationsByPage[page] = List<MemorizationObservation>.unmodifiable(list);
+    _invalidatePage(page);
     notifyListeners();
   }
 
@@ -413,7 +495,9 @@ class MushafObservationController extends ChangeNotifier {
         note: note,
         clearNote: note == null,
       );
-      _observationsByPage[observation.pageNumber] = list;
+      _observationsByPage[observation.pageNumber] =
+          List<MemorizationObservation>.unmodifiable(list);
+      _invalidatePage(observation.pageNumber);
       notifyListeners();
     }
   }
@@ -430,7 +514,9 @@ class MushafObservationController extends ChangeNotifier {
     final list = List<MemorizationObservation>.from(
       _observationsByPage[observation.pageNumber] ?? const [],
     )..removeWhere((o) => o.id == id);
-    _observationsByPage[observation.pageNumber] = list;
+    _observationsByPage[observation.pageNumber] =
+        List<MemorizationObservation>.unmodifiable(list);
+    _invalidatePage(observation.pageNumber);
     notifyListeners();
   }
 
@@ -490,13 +576,16 @@ class MushafObservationController extends ChangeNotifier {
     final idx = list.indexWhere((o) => o.id == id);
     if (idx != -1) {
       list[idx] = transform(list[idx]);
-      _observationsByPage[pageNumber] = list;
+      _observationsByPage[pageNumber] =
+          List<MemorizationObservation>.unmodifiable(list);
+      _invalidatePage(pageNumber);
       notifyListeners();
     }
   }
 
   void clearCacheAndReload(int currentPage) {
     _observationsByPage.clear();
+    _invalidateAllPages();
     notifyListeners();
     preloadAround(currentPage);
     loadActiveSession();
@@ -505,6 +594,10 @@ class MushafObservationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    for (final notifier in _pageNotifiers.values) {
+      notifier.dispose();
+    }
+    _pageNotifiers.clear();
     super.dispose();
   }
 }

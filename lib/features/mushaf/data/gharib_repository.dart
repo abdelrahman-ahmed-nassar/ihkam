@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/quran/qcf_text_helper.dart';
+import '../utils/qcf_page_span_builder.dart';
 
 /// A single uncommon Quranic word and its concise meaning.
 @immutable
@@ -39,6 +40,7 @@ class GharibRepository {
 
   Map<String, dynamic>? _data;
   Future<void>? _loadingFuture;
+  final Map<int, Map<String, List<WordIndexRange>>> _pageGlyphRangesCache = {};
 
   GharibRepository._();
 
@@ -97,6 +99,64 @@ class GharibRepository {
   Future<List<WordIndexRange>> getWordRangesForAyah(int surah, int verse) async {
     final entries = await getForAyah(surah, verse);
     if (entries.isEmpty) return const [];
+    return _extractRanges(entries);
+  }
+
+  /// Synchronously-cached, single-pass resolver of QCF glyph ranges for every
+  /// verse on [pageData]. Once the underlying JSON asset is loaded, subsequent
+  /// calls for the same page return the cached map immediately.
+  Future<Map<String, List<WordIndexRange>>> getGlyphRangesForPage(
+    QcfPageData pageData,
+  ) async {
+    final cached = _pageGlyphRangesCache[pageData.pageNumber];
+    if (cached != null) return cached;
+
+    await _ensureLoaded();
+    final again = _pageGlyphRangesCache[pageData.pageNumber];
+    if (again != null) return again;
+
+    final data = _data;
+    if (data == null || data.isEmpty || pageData.verses.isEmpty) {
+      return const {};
+    }
+
+    final resolved = <String, List<WordIndexRange>>{};
+    for (final v in pageData.verses) {
+      final rawList = data['${v.surah}:${v.verse}'];
+      if (rawList is! List || rawList.isEmpty) continue;
+
+      final uthmaniRanges = <WordIndexRange>[];
+      for (final item in rawList) {
+        if (item is! Map<String, dynamic>) continue;
+        final meaning = (item['meaning'] as String? ?? '').trim();
+        if (meaning.isEmpty) continue;
+        final startWord = (item['startWord'] as num?)?.toInt();
+        final endWord = (item['endWord'] as num?)?.toInt();
+        if (startWord != null && endWord != null) {
+          uthmaniRanges.add(WordIndexRange(startWord, endWord));
+        }
+      }
+      if (uthmaniRanges.isEmpty) continue;
+
+      final glyphRanges = mapUthmaniWordRangesToQcfGlyphRanges(
+        surah: v.surah,
+        verse: v.verse,
+        glyphCount: v.tokens.length,
+        wordRanges: uthmaniRanges,
+      );
+      if (glyphRanges.isNotEmpty) {
+        resolved['${v.surah}:${v.verse}'] = List.unmodifiable(glyphRanges);
+      }
+    }
+
+    final unmodifiable = resolved.isEmpty
+        ? const <String, List<WordIndexRange>>{}
+        : Map<String, List<WordIndexRange>>.unmodifiable(resolved);
+    _pageGlyphRangesCache[pageData.pageNumber] = unmodifiable;
+    return unmodifiable;
+  }
+
+  static List<WordIndexRange> _extractRanges(List<GharibWordEntry> entries) {
     final ranges = <WordIndexRange>[];
     for (final entry in entries) {
       final start = entry.startWord;

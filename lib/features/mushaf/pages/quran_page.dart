@@ -15,6 +15,8 @@ import '../../memorization/pages/sessions_history_page.dart';
 import '../../memorization/widgets/session_sheets.dart';
 import '../controllers/mushaf_observation_controller.dart';
 import '../data/bookmark_repository.dart';
+import '../data/gharib_repository.dart';
+import '../utils/qcf_page_span_builder.dart';
 import '../widgets/ayah_detail_sheet.dart';
 import '../widgets/index_sheet/quran_index_sheet.dart';
 import '../widgets/mushaf_page.dart';
@@ -58,14 +60,20 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   final GlobalKey _tourBookmarkKey = GlobalKey();
   final GlobalKey _tourMushafBodyKey = GlobalKey();
   OverlayEntry? _tourOverlayEntry;
-  late int _currentPage;
+  late final ValueNotifier<int> _currentPageNotifier;
   late final PageController _pageController;
   late final MushafObservationController _controller;
   late final BookmarkRepository _bookmarkRepository;
-  Set<int> _bookmarkedPages = const {};
+  final ValueNotifier<Set<int>> _bookmarkedPagesNotifier =
+      ValueNotifier(const {});
   AppThemeController? _themeController;
+  QcfThemeData? _cachedQcfTheme;
+  AppPalette? _cachedQcfPalette;
+  double? _cachedVerseHeight;
   bool _isRouteCurrent = true;
   bool _isAppResumed = true;
+
+  int get _currentPage => _currentPageNotifier.value;
 
   @override
   void initState() {
@@ -74,20 +82,42 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
     _isAppResumed =
         lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
-    _currentPage = QuranPage.clampPage(widget.initialPageNumber);
-    _pageController = PageController(initialPage: _currentPage - 1);
+    final initialPage = QuranPage.clampPage(widget.initialPageNumber);
+    _currentPageNotifier = ValueNotifier(initialPage);
+    _pageController = PageController(initialPage: initialPage - 1);
     _controller = MushafObservationController(
       repository: widget.observationRepository,
     );
     _bookmarkRepository =
         widget.bookmarkRepository ?? BookmarkRepository.instance;
     _controller.loadPreferences();
-    _controller.preloadAround(_currentPage);
+    _controller.preloadAround(initialPage);
     _loadBookmarks();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         AppUpdateChecker.checkInBackground(context);
         _maybeStartTour();
+        _prewarmAdjacentPages(initialPage);
+      }
+    });
+  }
+
+  void _prewarmAdjacentPages(int page) {
+    for (final neighbor in [page + 1, page - 1]) {
+      if (neighbor < 1 || neighbor > totalPagesCount) continue;
+      QcfPageData.prewarm(neighbor);
+      if (_controller.showGharib) {
+        GharibRepository.instance.getGlyphRangesForPage(
+          QcfPageData.forPage(neighbor),
+        );
+      }
+    }
+  }
+
+  void _schedulePrewarmAround(int page) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _prewarmAdjacentPages(page);
       }
     });
   }
@@ -116,22 +146,20 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   Future<void> _loadBookmarks() async {
     final pages = await _bookmarkRepository.getAllPageNumbers();
     if (!mounted) return;
-    setState(() => _bookmarkedPages = pages);
+    _bookmarkedPagesNotifier.value = pages;
   }
 
   Future<void> _toggleCurrentPageBookmark() async {
     final page = _currentPage;
     final added = await _bookmarkRepository.toggle(page);
     if (!mounted) return;
-    setState(() {
-      final updated = Set<int>.from(_bookmarkedPages);
-      if (added) {
-        updated.add(page);
-      } else {
-        updated.remove(page);
-      }
-      _bookmarkedPages = updated;
-    });
+    final updated = Set<int>.from(_bookmarkedPagesNotifier.value);
+    if (added) {
+      updated.add(page);
+    } else {
+      updated.remove(page);
+    }
+    _bookmarkedPagesNotifier.value = updated;
   }
 
   @override
@@ -142,6 +170,8 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       _tourOverlayEntry?.remove();
     }
     _tourOverlayEntry = null;
+    _currentPageNotifier.dispose();
+    _bookmarkedPagesNotifier.dispose();
     _controller.dispose();
     _pageController.dispose();
     super.dispose();
@@ -444,47 +474,55 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final meta = _currentMeta();
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        return Scaffold(
-          key: _scaffoldKey,
-          backgroundColor: palette.paperBg,
-          drawerEdgeDragWidth: 0,
-          drawer: MushafSettingsDrawer(
-            displayMode: _controller.displayMode,
-            onChangedDisplayMode: _controller.setDisplayMode,
-            visibleMarkerTypes: _controller.visibleMarkerTypes,
-            onToggleMarkerType: _controller.toggleMarkerType,
-            showGharib: _controller.showGharib,
-            onToggleGharib: _controller.toggleGharib,
-            onOpenSettings: _openSettings,
-            onStartOrOpenSession: _startOrOpenSession,
-            onOpenSessionsHistory: _openSessionsHistory,
-            hasActiveSession: _controller.activeSession != null,
-            activeSessionName: _controller.activeSession?.name,
-            onOpenIndex: () => _openIndex(0),
-            onOpenReviewList: _openObservations,
-            onOpenBookmarks: _openBookmarks,
-            onOpenMutashabihat: _openMutashabihat,
-            onOpenTadabbur: _openTadabbur,
-            onOpenAnalytics: _openAnalytics,
-            onOpenFlashcards: _openFlashcards,
-            onOpenAbout: _openAbout,
-            onStartTour: _startTour,
-          ),
-          body: SafeArea(
-            child: Column(
-              children: [
-                MushafTopHud(
-                  pageNumber: _currentPage,
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: palette.paperBg,
+      drawerEdgeDragWidth: 0,
+      drawer: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => MushafSettingsDrawer(
+          displayMode: _controller.displayMode,
+          onChangedDisplayMode: _controller.setDisplayMode,
+          visibleMarkerTypes: _controller.visibleMarkerTypes,
+          onToggleMarkerType: _controller.toggleMarkerType,
+          showGharib: _controller.showGharib,
+          onToggleGharib: _controller.toggleGharib,
+          onOpenSettings: _openSettings,
+          onStartOrOpenSession: _startOrOpenSession,
+          onOpenSessionsHistory: _openSessionsHistory,
+          hasActiveSession: _controller.activeSession != null,
+          activeSessionName: _controller.activeSession?.name,
+          onOpenIndex: () => _openIndex(0),
+          onOpenReviewList: _openObservations,
+          onOpenBookmarks: _openBookmarks,
+          onOpenMutashabihat: _openMutashabihat,
+          onOpenTadabbur: _openTadabbur,
+          onOpenAnalytics: _openAnalytics,
+          onOpenFlashcards: _openFlashcards,
+          onOpenAbout: _openAbout,
+          onStartTour: _startTour,
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                _currentPageNotifier,
+                _bookmarkedPagesNotifier,
+                _controller,
+              ]),
+              builder: (context, _) {
+                final page = _currentPage;
+                final meta = _currentMeta();
+                return MushafTopHud(
+                  pageNumber: page,
                   surahLabel:
                       '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}',
-                  pageLabel: convertToArabicNumber('$_currentPage'),
+                  pageLabel: convertToArabicNumber('$page'),
                   juzLabel:
                       'الجزء ${convertToArabicNumber('${meta.juz}')} (${convertToArabicNumber('8')}/${convertToArabicNumber('${meta.rubInJuz}')})',
-                  isBookmarked: _bookmarkedPages.contains(_currentPage),
+                  isBookmarked: _bookmarkedPagesNotifier.value.contains(page),
                   hasActiveSession: _controller.activeSession != null,
                   activeSessionCount: _controller.activeSessionObservationCount,
                   onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
@@ -494,124 +532,140 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                   menuButtonKey: _tourMenuKey,
                   indexBarKey: _tourIndexBarKey,
                   bookmarkButtonKey: _tourBookmarkKey,
-                ),
-                Expanded(
-                  key: _tourMushafBodyKey,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final mq = MediaQuery.of(context);
-                      final baseFontSize = mq.size.width < 360
-                          ? 20.0
-                          : mq.size.width >= 600
-                          ? 15.0
-                          : 23.1;
-                      final verseHeight =
-                          ((constraints.maxHeight * 0.97) /
-                                  (15 * baseFontSize * 1.sp * 1.h))
-                              .clamp(1.0, 2.35);
-                      return MediaQuery(
-                        data: mq.copyWith(
-                          size: constraints.biggest,
-                          padding: EdgeInsets.zero,
-                        ),
-                        child: PageView.builder(
-                          controller: _pageController,
-                          itemCount: totalPagesCount,
-                          onPageChanged: (index) {
-                            final page = index + 1;
-                            setState(() => _currentPage = page);
-                            _controller.saveLastPage(page);
-                            _controller.preloadAround(page);
-                          },
-                          itemBuilder: (context, index) {
-                            final page = index + 1;
-                            final qcfTheme = _buildQcfTheme(
-                              context: context,
-                              palette: palette,
-                              verseHeight: verseHeight,
-                            );
-                            return MushafPage(
-                              pageNumber: page,
-                              sp: 1.sp,
-                              h: 1.h,
-                              theme: qcfTheme,
-                              observations: _controller.observationsForPage(
-                                page,
-                              ),
-                              displayMode: _controller.displayMode,
-                              showGharib: _controller.showGharib,
-                              maskUnrevealedAyahs: _controller.isSelfTestActive,
-                              revealedGlobalAyahs:
-                                  _controller.revealedGlobalAyahs,
-                              onCreateObservation: (a, b, type, note) =>
-                                  _controller.createObservation(
-                                    page,
-                                    a,
-                                    b,
-                                    type,
-                                    note,
-                                  ),
-                              onUpdateObservation:
-                                  _controller.updateObservation,
-                              onDeleteObservation:
-                                  _controller.deleteObservation,
-                              onIncrementRepeat:
-                                  _controller.incrementRepeatCount,
-                              onSetMastered: _controller.setMastered,
-                              onFindOverlappingObservation: (a, b) =>
-                                  _controller.findOverlappingObservation(
-                                    page,
-                                    a,
-                                    b,
-                                  ),
-                              onSelectAyahTarget: (target) =>
-                                  _jumpAndOpenAyahSheet(
-                                    pageNumber: target.pageNumber,
-                                    surah: target.surah,
-                                    verse: target.verse,
-                                    initialTabIndex: 2,
-                                  ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                if (_controller.isSelfTestActive)
-                  _SelfTestControlBar(
-                    onRevealNextAyah: _revealNextAyah,
-                    onHidePage: () => _controller.hidePageAyahs(_currentPage),
-                  ),
-              ],
+                );
+              },
             ),
-          ),
-        );
-      },
+            Expanded(
+              key: _tourMushafBodyKey,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final mq = MediaQuery.of(context);
+                  final baseFontSize = mq.size.width < 360
+                      ? 20.0
+                      : mq.size.width >= 600
+                      ? 15.0
+                      : 23.1;
+                  final verseHeight =
+                      ((constraints.maxHeight * 0.97) /
+                              (15 * baseFontSize * 1.sp * 1.h))
+                          .clamp(1.0, 2.35);
+                  final qcfTheme = _getOrBuildQcfTheme(
+                    palette: palette,
+                    verseHeight: verseHeight,
+                  );
+                  return MediaQuery(
+                    data: mq.copyWith(
+                      size: constraints.biggest,
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: PageView.builder(
+                      controller: _pageController,
+                      allowImplicitScrolling: true,
+                      itemCount: totalPagesCount,
+                      onPageChanged: (index) {
+                        final page = index + 1;
+                        _currentPageNotifier.value = page;
+                        _controller.saveLastPage(page);
+                        _controller.preloadAround(page);
+                        _schedulePrewarmAround(page);
+                      },
+                      itemBuilder: (context, index) {
+                        final page = index + 1;
+                        return ListenableBuilder(
+                          listenable: _controller.pageListenable(page),
+                          builder: (context, _) => MushafPage(
+                            pageNumber: page,
+                            sp: 1.sp,
+                            h: 1.h,
+                            theme: qcfTheme,
+                            observations: _controller.observationsForPage(page),
+                            displayMode: _controller.displayMode,
+                            showGharib: _controller.showGharib,
+                            maskUnrevealedAyahs: _controller.isSelfTestActive,
+                            revealedGlobalAyahs:
+                                _controller.revealedGlobalAyahs,
+                            onCreateObservation: (a, b, type, note) =>
+                                _controller.createObservation(
+                                  page,
+                                  a,
+                                  b,
+                                  type,
+                                  note,
+                                ),
+                            onUpdateObservation: _controller.updateObservation,
+                            onDeleteObservation: _controller.deleteObservation,
+                            onIncrementRepeat: _controller.incrementRepeatCount,
+                            onSetMastered: _controller.setMastered,
+                            onFindOverlappingObservation: (a, b) =>
+                                _controller.findOverlappingObservation(
+                                  page,
+                                  a,
+                                  b,
+                                ),
+                            onSelectAyahTarget: (target) =>
+                                _jumpAndOpenAyahSheet(
+                                  pageNumber: target.pageNumber,
+                                  surah: target.surah,
+                                  verse: target.verse,
+                                  initialTabIndex: 2,
+                                ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) {
+                if (!_controller.isSelfTestActive) {
+                  return const SizedBox.shrink();
+                }
+                return _SelfTestControlBar(
+                  onRevealNextAyah: _revealNextAyah,
+                  onHidePage: () => _controller.hidePageAyahs(_currentPage),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  QcfThemeData _buildQcfTheme({
-    required BuildContext context,
+  QcfThemeData _getOrBuildQcfTheme({
     required AppPalette palette,
     required double verseHeight,
   }) {
+    if (_cachedQcfTheme != null &&
+        _cachedQcfPalette == palette &&
+        _cachedVerseHeight == verseHeight) {
+      return _cachedQcfTheme!;
+    }
+    final frameTint = palette.headerFrameTint;
     final frameFilter = palette.headerFrameFilter;
-    return QcfThemeData(
+    final built = QcfThemeData(
       verseHeight: verseHeight,
       verseTextColor: palette.verseTextColor,
       verseNumberColor: palette.verseNumberColor,
       basmalaColor: palette.verseTextColor,
       headerTextColor: palette.ink,
       pageBackgroundColor: palette.paperBg,
-      customHeaderBuilder: frameFilter == null
+      customHeaderBuilder: (frameTint == null && frameFilter == null)
           ? null
           : (surahNumber) => _ThemedSurahHeader(
                 surahNumber: surahNumber,
+                frameTint: frameTint,
                 frameFilter: frameFilter,
                 textColor: palette.ink,
               ),
     );
+    _cachedQcfPalette = palette;
+    _cachedVerseHeight = verseHeight;
+    _cachedQcfTheme = built;
+    return built;
   }
 }
 
@@ -677,12 +731,14 @@ class _SelfTestControlBar extends StatelessWidget {
 
 class _ThemedSurahHeader extends StatelessWidget {
   final int surahNumber;
-  final ColorFilter frameFilter;
+  final Color? frameTint;
+  final ColorFilter? frameFilter;
   final Color textColor;
 
   const _ThemedSurahHeader({
     required this.surahNumber,
-    required this.frameFilter,
+    this.frameTint,
+    this.frameFilter,
     required this.textColor,
   });
 
@@ -692,23 +748,35 @@ class _ThemedSurahHeader extends StatelessWidget {
         MediaQuery.of(context).orientation == Orientation.portrait;
     final isLarge = getScreenType(context) == ScreenType.large;
     final screenWidth = MediaQuery.of(context).size.width;
+    final frameWidth = isPortrait
+        ? (isLarge ? 250.0 : 372.0)
+        : screenWidth * 0.8;
+
+    Widget frameImage = Image(
+      image: const AssetImage(
+        'assets/mainframe.png',
+        package: 'qcf_quran',
+      ),
+      width: frameWidth,
+      color: frameTint,
+      colorBlendMode: frameTint != null ? BlendMode.modulate : null,
+    );
+
+    if (frameTint == null && frameFilter != null) {
+      frameImage = RepaintBoundary(
+        child: ColorFiltered(
+          colorFilter: frameFilter!,
+          child: frameImage,
+        ),
+      );
+    }
+
     return SizedBox(
       width: double.infinity,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          ColorFiltered(
-            colorFilter: frameFilter,
-            child: Image(
-              image: const AssetImage(
-                'assets/mainframe.png',
-                package: 'qcf_quran',
-              ),
-              width: isPortrait
-                  ? (isLarge ? 250.0 : 372.0)
-                  : screenWidth * 0.8,
-            ),
-          ),
+          frameImage,
           RichText(
             textAlign: TextAlign.center,
             text: TextSpan(

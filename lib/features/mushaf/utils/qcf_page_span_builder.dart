@@ -41,6 +41,9 @@ class QcfPageVerse {
 /// Static QCF page data cached once per [pageNumber] to avoid repeated
 /// O(6236) scans of `quranText` during drag selection.
 class QcfPageData {
+  static final Map<int, QcfPageData> _cache = {};
+  static final Set<int> _warmedFonts = {};
+
   final int pageNumber;
   final String pageFont;
   final List<QcfPageVerse> verses;
@@ -52,6 +55,40 @@ class QcfPageData {
   });
 
   factory QcfPageData.forPage(int pageNumber) {
+    if (pageNumber < 1 || pageNumber > totalPagesCount) {
+      return QcfPageData(
+        pageNumber: pageNumber,
+        pageFont: '',
+        verses: const [],
+      );
+    }
+    return _cache.putIfAbsent(pageNumber, () => _buildForPage(pageNumber));
+  }
+
+  /// Precomputes [QcfPageData] and triggers async font loading for
+  /// [pageNumber] so upcoming swipes do not stall on first mount.
+  static void prewarm(int pageNumber) {
+    if (pageNumber < 1 || pageNumber > totalPagesCount) return;
+    final data = QcfPageData.forPage(pageNumber);
+    if (!_warmedFonts.add(pageNumber)) return;
+    final sample = data.verses.isNotEmpty && data.verses.first.tokens.isNotEmpty
+        ? data.verses.first.tokens.first
+        : '\u0020';
+    final painter = TextPainter(
+      text: TextSpan(
+        text: sample,
+        style: TextStyle(
+          fontFamily: data.pageFont,
+          package: 'qcf_quran',
+          fontSize: 20,
+        ),
+      ),
+      textDirection: TextDirection.rtl,
+    )..layout();
+    painter.dispose();
+  }
+
+  static QcfPageData _buildForPage(int pageNumber) {
     final ranges = getPageData(pageNumber);
     final pageFont = qcfPageFont(pageNumber);
     final verses = <QcfPageVerse>[];
@@ -162,9 +199,37 @@ class QcfPageData {
     }
 
     var wordIdx = 0;
+    final buffer = StringBuffer();
+    TextStyle? bufferStyle;
+    var hasBufferedText = false;
+
+    void flushBuffer() {
+      if (!hasBufferedText) return;
+      spans.add(
+        TextSpan(
+          text: buffer.toString(),
+          style: bufferStyle,
+        ),
+      );
+      buffer.clear();
+      bufferStyle = null;
+      hasBufferedText = false;
+    }
+
+    void appendStyledText(String text, TextStyle? style) {
+      if (hasBufferedText && bufferStyle == style) {
+        buffer.write(text);
+        return;
+      }
+      flushBuffer();
+      buffer.write(text);
+      bufferStyle = style;
+      hasBufferedText = true;
+    }
+
     for (final ch in verse.tokens) {
       if (ch == '\n') {
-        spans.add(const TextSpan(text: '\n'));
+        appendStyledText('\n', null);
         offset += 1;
         continue;
       }
@@ -183,12 +248,7 @@ class QcfPageData {
           position: pos,
         ),
       );
-      spans.add(
-        TextSpan(
-          text: ch,
-          style: wordStyle,
-        ),
-      );
+      appendStyledText(ch, wordStyle);
       offset += ch.length;
       wordIdx += 1;
 
@@ -202,15 +262,11 @@ class QcfPageData {
             wordStyle != null && wordHighlightStyle(nextPos) == wordStyle
                 ? wordStyle
                 : null;
-        spans.add(
-          TextSpan(
-            text: '\u200A',
-            style: hairSpaceStyle,
-          ),
-        );
+        appendStyledText('\u200A', hairSpaceStyle);
         offset += 1;
       }
     }
+    flushBuffer();
 
     final verseEndStyle =
         verseEndHighlightStyle(verse.surah, verse.verse, wordIdx);
