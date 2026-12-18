@@ -1,46 +1,51 @@
 import 'package:flutter/foundation.dart';
 import 'package:qcf_quran/qcf_quran.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../core/quran/quran_metadata.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/data/session_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/models/review_session.dart';
+import 'mushaf_preferences_store.dart';
+import 'self_test_reveal_state.dart';
 
-/// Manages Mushaf page observation caching, preloading, CRUD operations,
+/// Coordinates Mushaf page observation caching, preloading, CRUD operations,
 /// active review sessions, and marker visibility / last-page preferences.
 class MushafObservationController extends ChangeNotifier {
-  static const lastPageKey = 'last_read_page';
-  static const showMarkersKey = 'show_markers';
-  static const displayModeKey = 'observation_display_mode';
-  static const visibleMarkerTypesKey = 'visible_marker_types';
-  static const showGharibKey = 'show_gharib_highlights';
+  static const lastPageKey = MushafPreferencesStore.lastPageKey;
+  static const showMarkersKey = MushafPreferencesStore.showMarkersKey;
+  static const displayModeKey = MushafPreferencesStore.displayModeKey;
+  static const visibleMarkerTypesKey =
+      MushafPreferencesStore.visibleMarkerTypesKey;
+  static const showGharibKey = MushafPreferencesStore.showGharibKey;
 
   final ObservationRepository _repository;
   final SessionRepository _sessionRepository;
+  final MushafPreferencesStore _preferencesStore;
+  final SelfTestRevealState _selfTestState;
+
   final Map<int, List<MemorizationObservation>> _observationsByPage = {};
   final Map<int, List<MemorizationObservation>> _filteredByPage = {};
   final Map<int, ValueNotifier<int>> _pageNotifiers = {};
   final Set<int> _loadingPages = {};
 
-  SharedPreferences? _prefs;
-  ObservationDisplayMode _displayMode = ObservationDisplayMode.markers;
+  ObservationDisplayMode _displayMode = ObservationDisplayMode.textColor;
   Set<ObservationType> _visibleMarkerTypes =
       Set<ObservationType>.from(ObservationType.values);
   bool _showGharib = false;
   ReviewSession? _activeSession;
   Set<int> _activeSessionObservationIds = {};
   bool _filterToActiveSession = true;
-  Set<int> _revealedGlobalAyahs = {};
   bool _disposed = false;
 
   MushafObservationController({
     ObservationRepository? repository,
     SessionRepository? sessionRepository,
+    MushafPreferencesStore? preferencesStore,
   })  : _repository = repository ?? ObservationRepository.instance,
-        _sessionRepository = sessionRepository ?? SessionRepository.instance;
+        _sessionRepository = sessionRepository ?? SessionRepository.instance,
+        _preferencesStore = preferencesStore ?? MushafPreferencesStore(),
+        _selfTestState = SelfTestRevealState();
 
   ObservationDisplayMode get displayMode => _displayMode;
 
@@ -59,11 +64,11 @@ class MushafObservationController extends ChangeNotifier {
 
   bool get isSelfTestActive => _activeSession?.mode == SessionMode.selfTest;
 
-  Set<int> get revealedGlobalAyahs => Set.unmodifiable(_revealedGlobalAyahs);
+  Set<int> get revealedGlobalAyahs => _selfTestState.revealedGlobalAyahs;
 
   bool isAyahRevealed(int surah, int verse) {
     if (!isSelfTestActive) return true;
-    return _revealedGlobalAyahs.contains(globalAyahId(surah, verse));
+    return _selfTestState.isAyahRevealed(surah, verse);
   }
 
   /// Page-scoped listenable that notifies only when [page]'s visible
@@ -88,6 +93,14 @@ class MushafObservationController extends ChangeNotifier {
   void _invalidatePage(int page) {
     _filteredByPage.remove(page);
     _bumpPage(page);
+  }
+
+  void _setPageObservations(int page, List<MemorizationObservation> items) {
+    _observationsByPage[page] = List<MemorizationObservation>.unmodifiable(
+      items,
+    );
+    _invalidatePage(page);
+    notifyListeners();
   }
 
   List<MemorizationObservation> observationsForPage(int page) {
@@ -138,48 +151,27 @@ class MushafObservationController extends ChangeNotifier {
     return masteredMatch;
   }
 
-  Future<SharedPreferences> _getPrefs() async =>
-      _prefs ??= await SharedPreferences.getInstance();
-
   Future<void> loadPreferences() async {
-    final prefs = await _getPrefs();
+    final loaded = await _preferencesStore.load();
     if (_disposed) return;
     var changed = false;
 
-    final savedMode = prefs.getString(displayModeKey);
-    if (savedMode != null) {
-      final parsedMode = ObservationDisplayMode.fromKey(savedMode);
-      if (parsedMode != _displayMode) {
-        _displayMode = parsedMode;
-        changed = true;
-      }
-    } else {
-      final savedShow = prefs.getBool(showMarkersKey);
-      if (savedShow != null) {
-        final mapped = savedShow
-            ? ObservationDisplayMode.markers
-            : ObservationDisplayMode.off;
-        if (mapped != _displayMode) {
-          _displayMode = mapped;
-          changed = true;
-        }
-      }
+    if (loaded.displayMode != null && loaded.displayMode != _displayMode) {
+      _displayMode = loaded.displayMode!;
+      changed = true;
     }
 
-    final savedTypes = prefs.getStringList(visibleMarkerTypesKey);
-    if (savedTypes != null) {
-      final parsed = ObservationType.values
-          .where((t) => savedTypes.contains(t.key))
-          .toSet();
-      if (!setEquals(parsed, _visibleMarkerTypes)) {
-        _visibleMarkerTypes = parsed;
-        changed = true;
-      }
+    if (loaded.visibleMarkerTypes != null &&
+        !MushafPreferencesStore.typesEqual(
+          loaded.visibleMarkerTypes!,
+          _visibleMarkerTypes,
+        )) {
+      _visibleMarkerTypes = loaded.visibleMarkerTypes!;
+      changed = true;
     }
 
-    final savedShowGharib = prefs.getBool(showGharibKey);
-    if (savedShowGharib != null && savedShowGharib != _showGharib) {
-      _showGharib = savedShowGharib;
+    if (loaded.showGharib != null && loaded.showGharib != _showGharib) {
+      _showGharib = loaded.showGharib!;
       changed = true;
     }
 
@@ -227,7 +219,7 @@ class MushafObservationController extends ChangeNotifier {
     if (!_disposed) {
       _activeSession = session;
       _activeSessionObservationIds = {};
-      _revealedGlobalAyahs = {};
+      _selfTestState.reset();
       _filterToActiveSession = true;
       _invalidateAllPages();
       notifyListeners();
@@ -280,39 +272,15 @@ class MushafObservationController extends ChangeNotifier {
   /// Reveals the next hidden ayah on [pageNumber] and returns `true`, or
   /// returns `false` if all ayahs on [pageNumber] are already revealed.
   bool revealNextAyahForPage(int pageNumber) {
-    final ranges = getPageData(pageNumber);
-    for (final r in ranges) {
-      final surah = int.parse(r['surah'].toString());
-      final start = int.parse(r['start'].toString());
-      final end = int.parse(r['end'].toString());
-      for (var v = start; v <= end; v++) {
-        final id = globalAyahId(surah, v);
-        if (!_revealedGlobalAyahs.contains(id)) {
-          _revealedGlobalAyahs = {..._revealedGlobalAyahs, id};
-          _bumpPage(pageNumber);
-          return true;
-        }
-      }
+    final revealed = _selfTestState.revealNextForPage(pageNumber);
+    if (revealed) {
+      _bumpPage(pageNumber);
     }
-    return false;
+    return revealed;
   }
 
   void hidePageAyahs(int pageNumber) {
-    final ranges = getPageData(pageNumber);
-    final updated = Set<int>.from(_revealedGlobalAyahs);
-    var changed = false;
-    for (final r in ranges) {
-      final surah = int.parse(r['surah'].toString());
-      final start = int.parse(r['start'].toString());
-      final end = int.parse(r['end'].toString());
-      for (var v = start; v <= end; v++) {
-        if (updated.remove(globalAyahId(surah, v))) {
-          changed = true;
-        }
-      }
-    }
-    if (changed) {
-      _revealedGlobalAyahs = updated;
+    if (_selfTestState.hidePage(pageNumber)) {
       _bumpPage(pageNumber);
     }
   }
@@ -324,7 +292,7 @@ class MushafObservationController extends ChangeNotifier {
     if (!_disposed) {
       _activeSession = null;
       _activeSessionObservationIds = {};
-      _revealedGlobalAyahs = {};
+      _selfTestState.reset();
       _filterToActiveSession = false;
       _invalidateAllPages();
       notifyListeners();
@@ -344,9 +312,7 @@ class MushafObservationController extends ChangeNotifier {
     _displayMode = mode;
     _invalidateAllPages();
     notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setString(displayModeKey, mode.key);
-    await prefs.setBool(showMarkersKey, mode != ObservationDisplayMode.off);
+    await _preferencesStore.saveDisplayMode(mode);
   }
 
   Future<void> setShowMarkers(bool value) => setDisplayMode(
@@ -361,25 +327,17 @@ class MushafObservationController extends ChangeNotifier {
     _visibleMarkerTypes = updated;
     _invalidateAllPages();
     notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setStringList(
-      visibleMarkerTypesKey,
-      updated.map((t) => t.key).toList(),
-    );
+    await _preferencesStore.saveVisibleMarkerTypes(updated);
   }
 
   Future<void> toggleGharib() async {
     _showGharib = !_showGharib;
     _invalidateAllPages();
     notifyListeners();
-    final prefs = await _getPrefs();
-    await prefs.setBool(showGharibKey, _showGharib);
+    await _preferencesStore.saveShowGharib(_showGharib);
   }
 
-  Future<void> saveLastPage(int page) async {
-    final prefs = await _getPrefs();
-    await prefs.setInt(lastPageKey, page);
-  }
+  Future<void> saveLastPage(int page) => _preferencesStore.saveLastPage(page);
 
   void preloadAround(int page) {
     loadPage(page);
@@ -437,7 +395,7 @@ class MushafObservationController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> createObservation(
+  Future<MemorizationObservation> createObservation(
     int page,
     WordPosition a,
     WordPosition b,
@@ -453,7 +411,7 @@ class MushafObservationController extends ChangeNotifier {
         note: note,
       ),
     );
-    if (_disposed) return;
+    if (_disposed) return created;
     if (created.id != null) {
       await _sessionRepository.logEvent(
         sessionId: _activeSession?.id,
@@ -467,13 +425,12 @@ class MushafObservationController extends ChangeNotifier {
         };
       }
     }
-    if (_disposed) return;
+    if (_disposed) return created;
     final list = List<MemorizationObservation>.from(
       _observationsByPage[page] ?? const [],
     )..add(created);
-    _observationsByPage[page] = List<MemorizationObservation>.unmodifiable(list);
-    _invalidatePage(page);
-    notifyListeners();
+    _setPageObservations(page, list);
+    return created;
   }
 
   Future<void> updateObservation(
@@ -485,21 +442,11 @@ class MushafObservationController extends ChangeNotifier {
     if (id == null) return;
     await _repository.updateObservation(id, type: type, note: note);
     if (_disposed) return;
-    final list = List<MemorizationObservation>.from(
-      _observationsByPage[observation.pageNumber] ?? const [],
+    _updateCachedObservation(
+      observation.pageNumber,
+      id,
+      (o) => o.copyWith(type: type, note: note, clearNote: note == null),
     );
-    final idx = list.indexWhere((o) => o.id == id);
-    if (idx != -1) {
-      list[idx] = list[idx].copyWith(
-        type: type,
-        note: note,
-        clearNote: note == null,
-      );
-      _observationsByPage[observation.pageNumber] =
-          List<MemorizationObservation>.unmodifiable(list);
-      _invalidatePage(observation.pageNumber);
-      notifyListeners();
-    }
   }
 
   Future<void> deleteObservation(MemorizationObservation observation) async {
@@ -514,10 +461,7 @@ class MushafObservationController extends ChangeNotifier {
     final list = List<MemorizationObservation>.from(
       _observationsByPage[observation.pageNumber] ?? const [],
     )..removeWhere((o) => o.id == id);
-    _observationsByPage[observation.pageNumber] =
-        List<MemorizationObservation>.unmodifiable(list);
-    _invalidatePage(observation.pageNumber);
-    notifyListeners();
+    _setPageObservations(observation.pageNumber, list);
   }
 
   Future<void> incrementRepeatCount(MemorizationObservation observation) async {
@@ -576,10 +520,7 @@ class MushafObservationController extends ChangeNotifier {
     final idx = list.indexWhere((o) => o.id == id);
     if (idx != -1) {
       list[idx] = transform(list[idx]);
-      _observationsByPage[pageNumber] =
-          List<MemorizationObservation>.unmodifiable(list);
-      _invalidatePage(pageNumber);
-      notifyListeners();
+      _setPageObservations(pageNumber, list);
     }
   }
 

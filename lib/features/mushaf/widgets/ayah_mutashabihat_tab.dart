@@ -4,9 +4,11 @@ import 'package:qcf_quran/qcf_quran.dart';
 import '../../../core/quran/qcf_text_helper.dart';
 import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_empty_state.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../data/mutashabihat_repository.dart';
+import 'mutashabihat_match_card.dart';
 
 /// Tab content displaying Mutashabihat phrases found in `(surah, verse)`,
 /// near-similar ayahs, and any user-linked personal Mutashabihat.
@@ -104,19 +106,9 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
     }
 
     if (_phrases.isEmpty && _similarAyahs.isEmpty && _personalGroups.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'لا توجد متشابهات مسجلة لهذه الآية.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: palette.mutedInk,
-              fontSize: 14,
-              height: 1.6,
-            ),
-          ),
-        ),
+      return const AppEmptyState(
+        message: 'لا توجد متشابهات مسجلة لهذه الآية.',
+        fontSize: 14,
       );
     }
 
@@ -218,7 +210,7 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
               ],
               Divider(color: palette.borderSubtle, height: 18),
               for (final match in visibleMatches) ...[
-                _MutashabihatMatchCard(
+                MutashabihatMatchCard(
                   surah: match.surah,
                   verse: match.verse,
                   ranges: match.ranges,
@@ -312,7 +304,7 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
             )
           else
             for (final obs in otherMatches) ...[
-              _MutashabihatMatchCard(
+              MutashabihatMatchCard(
                 surah: obs.start.surah,
                 verse: obs.start.verse,
                 endVerse: obs.end.verse != obs.start.verse ? obs.end.verse : null,
@@ -387,7 +379,7 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
           ),
           Divider(color: palette.borderSubtle, height: 18),
           for (final match in visible) ...[
-            _MutashabihatMatchCard(
+            MutashabihatMatchCard(
               surah: match.surah,
               verse: match.verse,
               endVerse: match.endVerse,
@@ -463,103 +455,6 @@ class _ExpandMatchesButton extends StatelessWidget {
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
         onPressed: onPressed,
-      ),
-    );
-  }
-}
-
-class _MutashabihatMatchCard extends StatelessWidget {
-  final int surah;
-  final int verse;
-  final int? endVerse;
-  final List<WordIndexRange> ranges;
-  final String? note;
-  final bool mapWordRangesToGlyphs;
-  final Color highlightColor;
-  final VoidCallback onTap;
-
-  const _MutashabihatMatchCard({
-    required this.surah,
-    required this.verse,
-    this.endVerse,
-    required this.ranges,
-    this.note,
-    this.mapWordRangesToGlyphs = true,
-    required this.highlightColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    final surahName = getSurahNameArabic(surah);
-    final verseLabel = endVerse != null
-        ? '${convertToArabicNumber('$verse')}-${convertToArabicNumber('$endVerse')}'
-        : convertToArabicNumber('$verse');
-    final matchPage = getPageNumber(surah, verse);
-
-    return Material(
-      color: palette.cardBg,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '$surahName • آية $verseLabel',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: palette.accentGreen,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.chevron_left,
-                    size: 18,
-                    color: palette.mutedInk,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text.rich(
-                TextSpan(
-                  children: buildHighlightedAyahSpans(
-                    surah: surah,
-                    verse: verse,
-                    highlightRanges: ranges,
-                    highlightColor: highlightColor,
-                    mapWordRangesToGlyphs: mapWordRangesToGlyphs,
-                  ),
-                ),
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  fontFamily: qcfPageFont(matchPage),
-                  package: 'qcf_quran',
-                  fontSize: 20,
-                  color: palette.ink,
-                  height: 1.5,
-                ),
-              ),
-              if (note != null && note!.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  note!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: palette.mutedInk,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }

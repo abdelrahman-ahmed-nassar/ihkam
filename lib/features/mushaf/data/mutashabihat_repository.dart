@@ -1,123 +1,16 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/quran/qcf_text_helper.dart';
 import '../../../core/utils/arabic_search.dart';
+import '../models/mutashabihat_models.dart';
 
-/// A single ayah occurrence of a shared Mutashabihat phrase.
-@immutable
-class MutashabihatMatch {
-  final int surah;
-  final int verse;
-  final List<WordIndexRange> ranges;
+export '../models/mutashabihat_models.dart';
 
-  const MutashabihatMatch({
-    required this.surah,
-    required this.verse,
-    required this.ranges,
-  });
-}
-
-/// A near-similar or Huffaz-confusable ayah entry from `similar_ayahs.json`.
-@immutable
-class SimilarAyahMatch {
-  final int surah;
-  final int verse;
-  final int? endVerse;
-  final List<String> sources;
-  final int? score;
-  final int? coveragePct;
-  final List<WordIndexRange> matchedRanges;
-  final int? ctx;
-
-  const SimilarAyahMatch({
-    required this.surah,
-    required this.verse,
-    this.endVerse,
-    required this.sources,
-    this.score,
-    this.coveragePct,
-    required this.matchedRanges,
-    this.ctx,
-  });
-
-  bool get isHuffaz => sources.contains('huffaz');
-}
-
-/// A source ayah and all of its near-similar / Huffaz-confusable matches for
-/// the global Mutashabihat index.
-@immutable
-class SimilarAyahGlobalGroup {
-  final int surah;
-  final int verse;
-  final List<SimilarAyahMatch> matches;
-  final Set<int> surahIds;
-  final String normalizedSearchText;
-
-  const SimilarAyahGlobalGroup({
-    required this.surah,
-    required this.verse,
-    required this.matches,
-    required this.surahIds,
-    required this.normalizedSearchText,
-  });
-
-  bool get hasHuffaz => matches.any((m) => m.isHuffaz);
-}
-
-/// A shared Quranic phrase and all other ayahs where it appears.
-@immutable
-class MutashabihatPhrase {
-  final String id;
-  final int surahCount;
-  final int ayahCount;
-  final int totalCount;
-  final List<WordIndexRange> currentAyahRanges;
-  final List<MutashabihatMatch> matches;
-
-  const MutashabihatPhrase({
-    required this.id,
-    required this.surahCount,
-    required this.ayahCount,
-    required this.totalCount,
-    required this.currentAyahRanges,
-    required this.matches,
-  });
-}
-
-/// A shared Mutashabihat phrase entry for the global Mutashabihat index.
-@immutable
-class MutashabihatGlobalPhrase {
-  final String id;
-  final int sourceSurah;
-  final int sourceVerse;
-  final List<WordIndexRange> sourceRanges;
-  final int surahCount;
-  final int ayahCount;
-  final int totalCount;
-  final List<MutashabihatMatch> matches;
-  final Set<int> surahIds;
-  final String normalizedSearchText;
-
-  const MutashabihatGlobalPhrase({
-    required this.id,
-    required this.sourceSurah,
-    required this.sourceVerse,
-    required this.sourceRanges,
-    required this.surahCount,
-    required this.ayahCount,
-    required this.totalCount,
-    required this.matches,
-    required this.surahIds,
-    required this.normalizedSearchText,
-  });
-}
-
-/// Offline repository for QUL Mutashabihat ul Quran (`phrases.json` and
-/// `phrase_verses.json`).
+/// Offline repository for QUL Mutashabihat ul Quran (`phrases.json`,
+/// `phrase_verses.json`, and `similar_ayahs.json`).
 class MutashabihatRepository {
   static const phrasesAssetPath = 'assets/mutashabihat/phrases.json';
   static const phraseVersesAssetPath = 'assets/mutashabihat/phrase_verses.json';
@@ -192,28 +85,8 @@ class MutashabihatRepository {
       if (ayahMap is! Map<String, dynamic>) continue;
 
       final currentRanges = _parseRanges(ayahMap[currentKey]);
-      final matches = <MutashabihatMatch>[];
-
-      for (final item in ayahMap.entries) {
-        if (item.key == currentKey) continue;
-        final parts = item.key.split(':');
-        if (parts.length != 2) continue;
-        final mSurah = int.tryParse(parts[0]);
-        final mVerse = int.tryParse(parts[1]);
-        if (mSurah == null || mVerse == null) continue;
-
-        final ranges = _parseRanges(item.value);
-        if (ranges.isEmpty) continue;
-        matches.add(
-          MutashabihatMatch(surah: mSurah, verse: mVerse, ranges: ranges),
-        );
-      }
-
-      if (matches.isEmpty) continue;
-      matches.sort((a, b) {
-        final sCmp = a.surah.compareTo(b.surah);
-        return sCmp != 0 ? sCmp : a.verse.compareTo(b.verse);
-      });
+      final extracted = _extractMatches(ayahMap, excludeKey: currentKey);
+      if (extracted.matches.isEmpty) continue;
 
       result.add(
         MutashabihatPhrase(
@@ -222,7 +95,7 @@ class MutashabihatRepository {
           ayahCount: (entry['ayahs'] as num?)?.toInt() ?? 0,
           totalCount: (entry['count'] as num?)?.toInt() ?? 0,
           currentAyahRanges: currentRanges,
-          matches: matches,
+          matches: extracted.matches,
         ),
       );
     }
@@ -256,21 +129,18 @@ class MutashabihatRepository {
 
     final result = <SimilarAyahGlobalGroup>[];
     for (final entry in similarAyahs.entries) {
-      final parts = entry.key.split(':');
-      if (parts.length != 2) continue;
-      final surah = int.tryParse(parts[0]);
-      final verse = int.tryParse(parts[1]);
-      if (surah == null || verse == null) continue;
+      final key = _parseAyahKey(entry.key);
+      if (key == null) continue;
 
       final matches = _parseSimilarMatches(entry.value);
       if (matches.isEmpty) continue;
 
-      final surahIds = <int>{surah, for (final m in matches) m.surah};
-      final text = getVerse(surah, verse, verseEndSymbol: false);
+      final surahIds = <int>{key.surah, for (final m in matches) m.surah};
+      final text = getVerse(key.surah, key.verse, verseEndSymbol: false);
       result.add(
         SimilarAyahGlobalGroup(
-          surah: surah,
-          verse: verse,
+          surah: key.surah,
+          verse: key.verse,
           matches: matches,
           surahIds: surahIds,
           normalizedSearchText: normalizeArabicForSearch(text),
@@ -283,6 +153,120 @@ class MutashabihatRepository {
       return sCmp != 0 ? sCmp : a.verse.compareTo(b.verse);
     });
     return _cachedAllSimilarGroups = List.unmodifiable(result);
+  }
+
+  /// Returns all shared Mutashabihat phrases from `phrases.json`, sorted by
+  /// source ayah order.
+  Future<List<MutashabihatGlobalPhrase>> getAll() async {
+    if (_cachedAllPhrases != null) return _cachedAllPhrases!;
+    await _ensureLoaded();
+    final phrases = _phrases;
+    if (phrases == null || phrases.isEmpty) return const [];
+
+    final result = <MutashabihatGlobalPhrase>[];
+    for (final entryItem in phrases.entries) {
+      final entry = entryItem.value;
+      if (entry is! Map<String, dynamic>) continue;
+
+      final ayahMap = entry['ayah'];
+      if (ayahMap is! Map<String, dynamic> || ayahMap.isEmpty) continue;
+
+      final extracted = _extractMatches(ayahMap);
+      if (extracted.matches.isEmpty) continue;
+
+      final source = _resolveSource(
+        entry['source'],
+        fallbackMatch: extracted.matches.first,
+      );
+      final searchText = _extractPhraseSearchText(
+        source.surah,
+        source.verse,
+        source.ranges.first,
+      );
+
+      result.add(
+        MutashabihatGlobalPhrase(
+          id: entryItem.key,
+          sourceSurah: source.surah,
+          sourceVerse: source.verse,
+          sourceRanges: source.ranges,
+          surahCount:
+              (entry['surahs'] as num?)?.toInt() ?? extracted.surahIds.length,
+          ayahCount:
+              (entry['ayahs'] as num?)?.toInt() ?? extracted.matches.length,
+          totalCount:
+              (entry['count'] as num?)?.toInt() ?? extracted.matches.length,
+          matches: extracted.matches,
+          surahIds: extracted.surahIds,
+          normalizedSearchText: normalizeArabicForSearch(searchText),
+        ),
+      );
+    }
+
+    result.sort((a, b) {
+      final sCmp = a.sourceSurah.compareTo(b.sourceSurah);
+      if (sCmp != 0) return sCmp;
+      final vCmp = a.sourceVerse.compareTo(b.sourceVerse);
+      if (vCmp != 0) return vCmp;
+      return a.sourceRanges.first.start.compareTo(b.sourceRanges.first.start);
+    });
+    return _cachedAllPhrases = List.unmodifiable(result);
+  }
+
+  static ({int surah, int verse})? _parseAyahKey(String rawKey) {
+    final parts = rawKey.split(':');
+    if (parts.length != 2) return null;
+    final surah = int.tryParse(parts[0]);
+    final verse = int.tryParse(parts[1]);
+    if (surah == null || verse == null) return null;
+    return (surah: surah, verse: verse);
+  }
+
+  static ({List<MutashabihatMatch> matches, Set<int> surahIds}) _extractMatches(
+    Map<String, dynamic> ayahMap, {
+    String? excludeKey,
+  }) {
+    final matches = <MutashabihatMatch>[];
+    final surahIds = <int>{};
+    for (final item in ayahMap.entries) {
+      if (excludeKey != null && item.key == excludeKey) continue;
+      final key = _parseAyahKey(item.key);
+      if (key == null) continue;
+      final ranges = _parseRanges(item.value);
+      if (ranges.isEmpty) continue;
+      surahIds.add(key.surah);
+      matches.add(
+        MutashabihatMatch(surah: key.surah, verse: key.verse, ranges: ranges),
+      );
+    }
+    matches.sort((a, b) {
+      final sCmp = a.surah.compareTo(b.surah);
+      return sCmp != 0 ? sCmp : a.verse.compareTo(b.verse);
+    });
+    return (matches: matches, surahIds: surahIds);
+  }
+
+  static ({int surah, int verse, List<WordIndexRange> ranges}) _resolveSource(
+    Object? rawSource, {
+    required MutashabihatMatch fallbackMatch,
+  }) {
+    if (rawSource is Map<String, dynamic>) {
+      final key = _parseAyahKey(rawSource['key'] as String? ?? '');
+      final from = (rawSource['from'] as num?)?.toInt();
+      final to = (rawSource['to'] as num?)?.toInt();
+      if (key != null && from != null && to != null) {
+        return (
+          surah: key.surah,
+          verse: key.verse,
+          ranges: [_toZeroBasedRange(from, to)],
+        );
+      }
+    }
+    return (
+      surah: fallbackMatch.surah,
+      verse: fallbackMatch.verse,
+      ranges: fallbackMatch.ranges,
+    );
   }
 
   static List<SimilarAyahMatch> _parseSimilarMatches(Object? rawList) {
@@ -315,101 +299,6 @@ class MutashabihatRepository {
     return result;
   }
 
-  /// Returns all shared Mutashabihat phrases from `phrases.json`, sorted by
-  /// source ayah order.
-  Future<List<MutashabihatGlobalPhrase>> getAll() async {
-    if (_cachedAllPhrases != null) return _cachedAllPhrases!;
-    await _ensureLoaded();
-    final phrases = _phrases;
-    if (phrases == null || phrases.isEmpty) return const [];
-
-    final result = <MutashabihatGlobalPhrase>[];
-    for (final entryItem in phrases.entries) {
-      final entry = entryItem.value;
-      if (entry is! Map<String, dynamic>) continue;
-
-      final ayahMap = entry['ayah'];
-      if (ayahMap is! Map<String, dynamic> || ayahMap.isEmpty) continue;
-
-      final matches = <MutashabihatMatch>[];
-      final surahIds = <int>{};
-      for (final item in ayahMap.entries) {
-        final parts = item.key.split(':');
-        if (parts.length != 2) continue;
-        final mSurah = int.tryParse(parts[0]);
-        final mVerse = int.tryParse(parts[1]);
-        if (mSurah == null || mVerse == null) continue;
-
-        final ranges = _parseRanges(item.value);
-        if (ranges.isEmpty) continue;
-        surahIds.add(mSurah);
-        matches.add(
-          MutashabihatMatch(surah: mSurah, verse: mVerse, ranges: ranges),
-        );
-      }
-      if (matches.isEmpty) continue;
-
-      matches.sort((a, b) {
-        final sCmp = a.surah.compareTo(b.surah);
-        return sCmp != 0 ? sCmp : a.verse.compareTo(b.verse);
-      });
-
-      final source = entry['source'];
-      int sourceSurah = matches.first.surah;
-      int sourceVerse = matches.first.verse;
-      List<WordIndexRange> sourceRanges = matches.first.ranges;
-      if (source is Map<String, dynamic>) {
-        final keyParts = (source['key'] as String? ?? '').split(':');
-        final from = (source['from'] as num?)?.toInt();
-        final to = (source['to'] as num?)?.toInt();
-        if (keyParts.length == 2 && from != null && to != null) {
-          final s = int.tryParse(keyParts[0]);
-          final v = int.tryParse(keyParts[1]);
-          if (s != null && v != null) {
-            sourceSurah = s;
-            sourceVerse = v;
-            sourceRanges = [
-              WordIndexRange(
-                (from - 1).clamp(0, 1 << 20),
-                (to - 1).clamp((from - 1).clamp(0, 1 << 20), 1 << 20),
-              ),
-            ];
-          }
-        }
-      }
-
-      final searchText = _extractPhraseSearchText(
-        sourceSurah,
-        sourceVerse,
-        sourceRanges.first,
-      );
-
-      result.add(
-        MutashabihatGlobalPhrase(
-          id: entryItem.key,
-          sourceSurah: sourceSurah,
-          sourceVerse: sourceVerse,
-          sourceRanges: sourceRanges,
-          surahCount: (entry['surahs'] as num?)?.toInt() ?? surahIds.length,
-          ayahCount: (entry['ayahs'] as num?)?.toInt() ?? matches.length,
-          totalCount: (entry['count'] as num?)?.toInt() ?? matches.length,
-          matches: matches,
-          surahIds: surahIds,
-          normalizedSearchText: normalizeArabicForSearch(searchText),
-        ),
-      );
-    }
-
-    result.sort((a, b) {
-      final sCmp = a.sourceSurah.compareTo(b.sourceSurah);
-      if (sCmp != 0) return sCmp;
-      final vCmp = a.sourceVerse.compareTo(b.sourceVerse);
-      if (vCmp != 0) return vCmp;
-      return a.sourceRanges.first.start.compareTo(b.sourceRanges.first.start);
-    });
-    return _cachedAllPhrases = List.unmodifiable(result);
-  }
-
   static String _extractPhraseSearchText(
     int surah,
     int verse,
@@ -425,6 +314,12 @@ class MutashabihatRepository {
     return words.sublist(start, end + 1).join(' ');
   }
 
+  static WordIndexRange _toZeroBasedRange(int from, int to) {
+    final start = (from - 1).clamp(0, 1 << 20);
+    final end = (to - 1).clamp(start, 1 << 20);
+    return WordIndexRange(start, end);
+  }
+
   /// Converts QUL's 1-based `[from, to]` ranges to 0-based [WordIndexRange]s.
   static List<WordIndexRange> _parseRanges(Object? raw) {
     if (raw is! List) return const [];
@@ -434,9 +329,7 @@ class MutashabihatRepository {
       final from = (item[0] as num?)?.toInt();
       final to = (item[1] as num?)?.toInt();
       if (from == null || to == null) continue;
-      final start = (from - 1).clamp(0, 1 << 20);
-      final end = (to - 1).clamp(start, 1 << 20);
-      ranges.add(WordIndexRange(start, end));
+      ranges.add(_toZeroBasedRange(from, to));
     }
     return ranges;
   }

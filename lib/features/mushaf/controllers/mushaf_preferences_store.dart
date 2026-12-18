@@ -1,0 +1,84 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../memorization/models/observation_display_mode.dart';
+import '../../memorization/models/observation_type.dart';
+
+/// Persisted display and reading preferences for the Mushaf screen.
+class MushafPreferencesStore {
+  static const lastPageKey = 'last_read_page';
+  static const showMarkersKey = 'show_markers';
+  static const displayModeKey = 'observation_display_mode';
+  static const visibleMarkerTypesKey = 'visible_marker_types';
+  static const showGharibKey = 'show_gharib_highlights';
+
+  SharedPreferences? _prefs;
+
+  Future<SharedPreferences> _getPrefs() async =>
+      _prefs ??= await SharedPreferences.getInstance();
+
+  /// Loads persisted Mushaf display preferences from [SharedPreferences].
+  Future<
+      ({
+        ObservationDisplayMode? displayMode,
+        Set<ObservationType>? visibleMarkerTypes,
+        bool? showGharib,
+      })> load() async {
+    final prefs = await _getPrefs();
+
+    ObservationDisplayMode? displayMode;
+    final savedMode = prefs.getString(displayModeKey);
+    if (savedMode != null) {
+      displayMode = ObservationDisplayMode.fromKey(savedMode);
+    } else {
+      final savedShow = prefs.getBool(showMarkersKey);
+      if (savedShow != null) {
+        displayMode = savedShow
+            ? ObservationDisplayMode.markers
+            : ObservationDisplayMode.off;
+      }
+    }
+
+    Set<ObservationType>? visibleTypes;
+    final savedTypes = prefs.getStringList(visibleMarkerTypesKey);
+    if (savedTypes != null) {
+      visibleTypes = ObservationType.values
+          .where((t) => savedTypes.contains(t.key))
+          .toSet();
+    }
+
+    final showGharib = prefs.getBool(showGharibKey);
+    return (
+      displayMode: displayMode,
+      visibleMarkerTypes: visibleTypes,
+      showGharib: showGharib,
+    );
+  }
+
+  Future<void> saveDisplayMode(ObservationDisplayMode mode) async {
+    final prefs = await _getPrefs();
+    await prefs.setString(displayModeKey, mode.key);
+    await prefs.setBool(showMarkersKey, mode != ObservationDisplayMode.off);
+  }
+
+  Future<void> saveVisibleMarkerTypes(Set<ObservationType> types) async {
+    final prefs = await _getPrefs();
+    await prefs.setStringList(
+      visibleMarkerTypesKey,
+      types.map((t) => t.key).toList(),
+    );
+  }
+
+  Future<void> saveShowGharib(bool value) async {
+    final prefs = await _getPrefs();
+    await prefs.setBool(showGharibKey, value);
+  }
+
+  Future<void> saveLastPage(int page) async {
+    final prefs = await _getPrefs();
+    await prefs.setInt(lastPageKey, page);
+  }
+
+  static bool typesEqual(Set<ObservationType> a, Set<ObservationType> b) =>
+      setEquals(a, b);
+}

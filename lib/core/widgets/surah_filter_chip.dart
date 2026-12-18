@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../theme/app_colors.dart';
+import 'app_bottom_sheet.dart';
 
 /// Unified Surah filter chip (`السورة` / selected Surah with clear button)
 /// that opens a modal bottom sheet listing Surahs present in [surahCounts].
@@ -21,12 +22,9 @@ class SurahFilterChip extends StatelessWidget {
     final surahIds = surahCounts.keys.toList()..sort();
     final palette = AppColors.of(context);
 
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showAppBottomSheet<int>(
       context: context,
-      backgroundColor: palette.paperBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      isScrollControlled: false,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: SafeArea(

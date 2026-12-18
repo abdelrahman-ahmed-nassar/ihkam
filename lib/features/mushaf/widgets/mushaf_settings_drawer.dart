@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/pill_segmented_control.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/models/observation_type.dart';
 import '../data/gharib_repository.dart';
@@ -114,7 +115,15 @@ class MushafSettingsDrawer extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        _buildDisplayModeSelector(palette),
+                        PillSegmentedControl<ObservationDisplayMode>(
+                          values: ObservationDisplayMode.values,
+                          selected: displayMode,
+                          labelOf: (mode) => mode.labelAr,
+                          onChanged: onChangedDisplayMode,
+                          expandSegments: true,
+                          compact: true,
+                          borderRadius: 10,
+                        ),
                       ],
                     ),
                   ),
@@ -295,48 +304,6 @@ class MushafSettingsDrawer extends StatelessWidget {
             Icon(Icons.chevron_left, color: palette.mutedInk, size: 20),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildDisplayModeSelector(AppPalette palette) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: palette.cardBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.borderSubtle),
-      ),
-      child: Row(
-        children: [
-          for (final mode in ObservationDisplayMode.values)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChangedDisplayMode(mode),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(
-                    color: displayMode == mode
-                        ? palette.accentGreen
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    mode.labelAr,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: displayMode == mode
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: displayMode == mode ? Colors.white : palette.ink,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

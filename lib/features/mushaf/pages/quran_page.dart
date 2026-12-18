@@ -23,6 +23,8 @@ import '../widgets/mushaf_page.dart';
 import '../widgets/mushaf_product_tour.dart';
 import '../widgets/mushaf_settings_drawer.dart';
 import '../widgets/mushaf_top_hud.dart';
+import '../widgets/self_test_control_bar.dart';
+import '../widgets/themed_surah_header.dart';
 import 'about_page.dart';
 import 'bookmarks_page.dart';
 import 'mutashabihat_list_page.dart';
@@ -387,54 +389,12 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     _tourOverlayEntry = MushafProductTour.show(
       context: context,
       onComplete: () => _tourOverlayEntry = null,
-      steps: [
-        TourStep(
-          targetKey: _tourIndexBarKey,
-          icon: Icons.menu_book_outlined,
-          title: 'الفهرس والانتقال السريع',
-          description:
-              'اضغط على اسم السورة أو رقم الصفحة أو الجزء لفتح الفهرس، البحث في الآيات، والانتقال السريع.',
-          highlightPadding:
-              const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          highlightRadius: 10,
-        ),
-        TourStep(
-          targetKey: _tourMenuKey,
-          icon: Icons.menu_rounded,
-          title: 'القائمة والأدوات',
-          description:
-              'من هنا يمكنك الوصول إلى الفهرس، جلسات المراجعة، مواضع الإحكام، المتشابهات، التدبر، والإحصائيات.',
-          highlightPadding: const EdgeInsets.all(6),
-          highlightRadius: 10,
-        ),
-        TourStep(
-          targetKey: _tourBookmarkKey,
-          icon: Icons.bookmark_outline_rounded,
-          title: 'العلامات المرجعية والصفحة',
-          description:
-              'يعرض رقم الصفحة داخل الجزء وموضعها في المصحف، واضغط عليه لحفظ الصفحة في العلامات المرجعية.',
-          highlightPadding: const EdgeInsets.all(6),
-          highlightRadius: 10,
-        ),
-        TourStep(
-          targetKey: _tourMushafBodyKey,
-          icon: Icons.touch_app_outlined,
-          title: 'التفاعل مع الآية',
-          description:
-              'اضغط على أي آية لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
-          highlightCenterRegion: true,
-          highlightRadius: 16,
-        ),
-        TourStep(
-          targetKey: _tourMushafBodyKey,
-          icon: Icons.gesture_rounded,
-          title: 'تسجيل موضع إحكام',
-          description:
-              'اضغط مطولاً واسحب على الكلمات لتحديد موضع إحكام وتسجيل ملاحظتك لمتابعتها في المراجعة.',
-          highlightCenterRegion: true,
-          highlightRadius: 16,
-        ),
-      ],
+      steps: MushafProductTour.buildQuranPageSteps(
+        indexBarKey: _tourIndexBarKey,
+        menuKey: _tourMenuKey,
+        bookmarkKey: _tourBookmarkKey,
+        mushafBodyKey: _tourMushafBodyKey,
+      ),
     );
   }
 
@@ -623,7 +583,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                 if (!_controller.isSelfTestActive) {
                   return const SizedBox.shrink();
                 }
-                return _SelfTestControlBar(
+                return SelfTestControlBar(
                   onRevealNextAyah: _revealNextAyah,
                   onHidePage: () => _controller.hidePageAyahs(_currentPage),
                 );
@@ -655,7 +615,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       pageBackgroundColor: palette.paperBg,
       customHeaderBuilder: (frameTint == null && frameFilter == null)
           ? null
-          : (surahNumber) => _ThemedSurahHeader(
+          : (surahNumber) => ThemedSurahHeader(
                 surahNumber: surahNumber,
                 frameTint: frameTint,
                 frameFilter: frameFilter,
@@ -666,133 +626,5 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     _cachedVerseHeight = verseHeight;
     _cachedQcfTheme = built;
     return built;
-  }
-}
-
-class _SelfTestControlBar extends StatelessWidget {
-  final VoidCallback onRevealNextAyah;
-  final VoidCallback onHidePage;
-
-  const _SelfTestControlBar({
-    required this.onRevealNextAyah,
-    required this.onHidePage,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-      decoration: BoxDecoration(
-        color: palette.paperBg,
-        border: Border(top: BorderSide(color: palette.borderSubtle)),
-      ),
-      child: Row(
-        children: [
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: palette.ink,
-              side: BorderSide(color: palette.borderSubtle),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(Icons.visibility_off_outlined, size: 18),
-            label: const Text(
-              'إخفاء الصفحة',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            onPressed: onHidePage,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: palette.accentGreen,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.visibility_outlined, size: 19),
-              label: const Text(
-                'الآية التالية',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-              onPressed: onRevealNextAyah,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ThemedSurahHeader extends StatelessWidget {
-  final int surahNumber;
-  final Color? frameTint;
-  final ColorFilter? frameFilter;
-  final Color textColor;
-
-  const _ThemedSurahHeader({
-    required this.surahNumber,
-    this.frameTint,
-    this.frameFilter,
-    required this.textColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isPortrait =
-        MediaQuery.of(context).orientation == Orientation.portrait;
-    final isLarge = getScreenType(context) == ScreenType.large;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final frameWidth = isPortrait
-        ? (isLarge ? 250.0 : 372.0)
-        : screenWidth * 0.8;
-
-    Widget frameImage = Image(
-      image: const AssetImage(
-        'assets/mainframe.png',
-        package: 'qcf_quran',
-      ),
-      width: frameWidth,
-      color: frameTint,
-      colorBlendMode: frameTint != null ? BlendMode.modulate : null,
-    );
-
-    if (frameTint == null && frameFilter != null) {
-      frameImage = RepaintBoundary(
-        child: ColorFiltered(
-          colorFilter: frameFilter!,
-          child: frameImage,
-        ),
-      );
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          frameImage,
-          RichText(
-            textAlign: TextAlign.center,
-            text: TextSpan(
-              text: 'surah${surahNumber.toString().padLeft(3, '0')}',
-              style: TextStyle(
-                fontFamily: SurahFontHelper.fontFamily,
-                package: 'qcf_quran',
-                fontSize: isPortrait
-                    ? (isLarge ? 16.0 : 29.0)
-                    : screenWidth * 0.05,
-                color: textColor,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

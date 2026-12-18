@@ -16,7 +16,7 @@ enum ObservationDisplayMode {
   static ObservationDisplayMode fromKey(String key) {
     return ObservationDisplayMode.values.firstWhere(
       (m) => m.key == key,
-      orElse: () => ObservationDisplayMode.markers,
+      orElse: () => ObservationDisplayMode.textColor,
     );
   }
 }

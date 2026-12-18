@@ -100,10 +100,8 @@ class _FlashcardsPageState extends State<FlashcardsPage> {
       _deck[_index] = current.copyWith(repeatCount: nextCount, isMastered: false);
       if (_index < _deck.length - 1) {
         _index++;
-        _revealed = false;
-      } else {
-        _revealed = false;
       }
+      _revealed = false;
     });
   }
 

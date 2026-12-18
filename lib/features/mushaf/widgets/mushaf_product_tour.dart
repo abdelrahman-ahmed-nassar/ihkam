@@ -45,6 +45,62 @@ class MushafProductTour {
     await prefs.setBool(tourCompletedKey, true);
   }
 
+  /// Builds the default walkthrough steps for [QuranPage].
+  static List<TourStep> buildQuranPageSteps({
+    required GlobalKey indexBarKey,
+    required GlobalKey menuKey,
+    required GlobalKey bookmarkKey,
+    required GlobalKey mushafBodyKey,
+  }) =>
+      [
+        TourStep(
+          targetKey: indexBarKey,
+          icon: Icons.menu_book_outlined,
+          title: 'الفهرس والانتقال السريع',
+          description:
+              'اضغط على اسم السورة أو رقم الصفحة أو الجزء لفتح الفهرس، البحث في الآيات، والانتقال السريع.',
+          highlightPadding:
+              const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          highlightRadius: 10,
+        ),
+        TourStep(
+          targetKey: menuKey,
+          icon: Icons.menu_rounded,
+          title: 'القائمة والأدوات',
+          description:
+              'من هنا يمكنك الوصول إلى الفهرس، جلسات المراجعة، مواضع الإحكام، المتشابهات، التدبر، والإحصائيات.',
+          highlightPadding: const EdgeInsets.all(6),
+          highlightRadius: 10,
+        ),
+        TourStep(
+          targetKey: bookmarkKey,
+          icon: Icons.bookmark_outline_rounded,
+          title: 'العلامات المرجعية والصفحة',
+          description:
+              'يعرض رقم الصفحة داخل الجزء وموضعها في المصحف، واضغط عليه لحفظ الصفحة في العلامات المرجعية.',
+          highlightPadding: const EdgeInsets.all(6),
+          highlightRadius: 10,
+        ),
+        TourStep(
+          targetKey: mushafBodyKey,
+          icon: Icons.touch_app_outlined,
+          title: 'التفاعل مع الآية',
+          description:
+              'اضغط على أي آية لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
+          highlightCenterRegion: true,
+          highlightRadius: 16,
+        ),
+        TourStep(
+          targetKey: mushafBodyKey,
+          icon: Icons.gesture_rounded,
+          title: 'تسجيل موضع إحكام',
+          description:
+              'اضغط مطولاً واسحب على الكلمات لتحديد موضع إحكام وتسجيل ملاحظتك لمتابعتها في المراجعة.',
+          highlightCenterRegion: true,
+          highlightRadius: 16,
+        ),
+      ];
+
   /// Displays the tour overlay and returns the [OverlayEntry] so the caller
   /// can remove it on dispose if still active.
   static OverlayEntry? show({
@@ -109,13 +165,13 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
     super.dispose();
   }
 
+  bool _closing = false;
+
   Future<void> _close() async {
+    if (_closing) return;
+    _closing = true;
     await _fadeController.reverse();
-    if (mounted) {
-      widget.onFinish();
-    } else {
-      widget.onFinish();
-    }
+    widget.onFinish();
   }
 
   void _next() {

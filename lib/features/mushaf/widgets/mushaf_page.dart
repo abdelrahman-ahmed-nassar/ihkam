@@ -12,9 +12,13 @@ import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/widgets/mutashabihat_link_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../data/gharib_repository.dart';
+import '../utils/mushaf_overlay_calculator.dart';
 import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
 import 'ayah_detail_sheet.dart';
+import 'mushaf_painters.dart';
+
+export 'mushaf_painters.dart';
 
 /// Renders a single Mushaf page with per-word QCF spans, supporting
 /// long-press-and-drag word range selection and tapping an ayah to open its
@@ -30,7 +34,7 @@ class MushafPage extends StatefulWidget {
   final GharibRepository? gharibRepository;
   final bool maskUnrevealedAyahs;
   final Set<int> revealedGlobalAyahs;
-  final Future<void> Function(
+  final Future<MemorizationObservation?> Function(
     WordPosition start,
     WordPosition end,
     ObservationType type,
@@ -63,7 +67,7 @@ class MushafPage extends StatefulWidget {
     this.sp = 1.0,
     this.h = 1.0,
     this.observations = const [],
-    this.displayMode = ObservationDisplayMode.markers,
+    this.displayMode = ObservationDisplayMode.textColor,
     this.showGharib = false,
     this.gharibRepository,
     this.maskUnrevealedAyahs = false,
@@ -89,8 +93,8 @@ class _MushafPageState extends State<MushafPage> {
   List<WordSpanEntry> _verseEndEntries = const [];
   WordSelectionRange? _selection;
   late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
-  final ValueNotifier<List<({Rect rect, Color color, double dotRadius})>>
-      _underlineNotifier = ValueNotifier(const []);
+  final ValueNotifier<List<MushafUnderlineSegment>> _underlineNotifier =
+      ValueNotifier(const []);
   final ValueNotifier<List<Rect>> _maskNotifier = ValueNotifier(const []);
   final ValueNotifier<List<Rect>> _selectionRectsNotifier =
       ValueNotifier(const []);
@@ -215,16 +219,6 @@ class _MushafPageState extends State<MushafPage> {
     _scheduleOverlayUpdate();
   }
 
-  bool _isGharibWord(WordPosition pos) {
-    if (!widget.showGharib || _gharibGlyphRanges.isEmpty) return false;
-    final ranges = _gharibGlyphRanges['${pos.surah}:${pos.verse}'];
-    if (ranges == null) return false;
-    for (final r in ranges) {
-      if (r.contains(pos.wordIndex)) return true;
-    }
-    return false;
-  }
-
   TextStyle? _styleForGharib() {
     switch (widget.displayMode) {
       case ObservationDisplayMode.off:
@@ -304,66 +298,20 @@ class _MushafPageState extends State<MushafPage> {
       }
 
       if (needMask) {
-        final maskRects = <Rect>[
-          for (final box in boxes)
-            if (!_isAyahRevealed(box.position.surah, box.position.verse))
-              box.rect,
-        ];
-        _maskNotifier.value = maskRects;
+        _maskNotifier.value = MushafOverlayCalculator.computeMaskRects(
+          boxes: boxes,
+          isAyahRevealed: _isAyahRevealed,
+        );
       }
 
       if (!needUnderline) return;
-      final segments = <({Rect rect, Color color, double dotRadius})>[];
-      for (final box in boxes) {
-        if (!_isAyahRevealed(box.position.surah, box.position.verse)) {
-          continue;
-        }
-        MemorizationObservation? matchedObs;
-        for (final obs in widget.observations) {
-          if (obs.contains(box.position)) {
-            matchedObs = obs;
-          }
-        }
-        final Color color;
-        final double dotRadius;
-        if (matchedObs != null) {
-          color = matchedObs.type.gradedUnderlineColor(
-            matchedObs.repeatCount,
-          );
-          dotRadius =
-              matchedObs.type.gradedUnderlineWidth(matchedObs.repeatCount) *
-                  0.55;
-        } else if (_isGharibWord(box.position)) {
-          color = GharibRepository.swatchColor;
-          dotRadius = 2.0 * 0.55;
-        } else {
-          continue;
-        }
-
-        if (segments.isNotEmpty) {
-          final prev = segments.last;
-          final sameLine = (prev.rect.bottom - box.rect.bottom).abs() < 4.0;
-          final horizontalGap = box.rect.left > prev.rect.right
-              ? box.rect.left - prev.rect.right
-              : prev.rect.left > box.rect.right
-                  ? prev.rect.left - box.rect.right
-                  : 0.0;
-          if (prev.color == color &&
-              prev.dotRadius == dotRadius &&
-              sameLine &&
-              horizontalGap < 16.0) {
-            segments[segments.length - 1] = (
-              rect: prev.rect.expandToInclude(box.rect),
-              color: color,
-              dotRadius: dotRadius,
-            );
-            continue;
-          }
-        }
-        segments.add((rect: box.rect, color: color, dotRadius: dotRadius));
-      }
-
-      _underlineNotifier.value = segments;
+      _underlineNotifier.value = MushafOverlayCalculator.computeUnderlineSegments(
+        boxes: boxes,
+        observations: widget.observations,
+        showGharib: widget.showGharib,
+        gharibGlyphRanges: _gharibGlyphRanges,
+        isAyahRevealed: _isAyahRevealed,
+      );
     });
   }
 
@@ -372,14 +320,15 @@ class _MushafPageState extends State<MushafPage> {
       return const TextStyle(color: Colors.transparent);
     }
     if (widget.displayMode == ObservationDisplayMode.off) return null;
-    MemorizationObservation? matchedObs;
-    for (final obs in widget.observations) {
-      if (obs.contains(pos)) {
-        matchedObs = obs;
-      }
-    }
+    final matchedObs = MushafOverlayCalculator.matchObservationAt(
+      widget.observations,
+      pos,
+    );
     if (matchedObs != null) return _styleForObservation(matchedObs);
-    return _isGharibWord(pos) ? _styleForGharib() : null;
+    return widget.showGharib &&
+            MushafOverlayCalculator.isGharibWord(_gharibGlyphRanges, pos)
+        ? _styleForGharib()
+        : null;
   }
 
   TextStyle? _highlightStyleForVerseEnd(int surah, int verse, int wordCount) {
@@ -484,48 +433,60 @@ class _MushafPageState extends State<MushafPage> {
 
     _updateSelection(null);
 
-    if (result != null) {
-      if (result.repeatExisting && overlapping != null) {
-        await widget.onIncrementRepeat?.call(overlapping);
-      } else {
-        await widget.onCreateObservation(
-          sel.start,
-          sel.end,
-          result.type,
-          result.note,
-        );
-        if (result.type == ObservationType.mutashabihat && mounted) {
-          await _openGroupPickerForCreated(sel.start, sel.end);
-        }
-      }
+    if (result == null) return;
+    if (result.repeatExisting && overlapping != null) {
+      await widget.onIncrementRepeat?.call(overlapping);
+      return;
+    }
+
+    final created = await widget.onCreateObservation(
+      sel.start,
+      sel.end,
+      result.type,
+      result.note,
+    );
+    if (result.type == ObservationType.mutashabihat && mounted) {
+      await _offerGroupLinkForCreated(created, sel.start, sel.end);
     }
   }
 
-  Future<void> _openGroupPickerForCreated(
+  Future<void> _offerGroupLinkForCreated(
+    MemorizationObservation? created,
     WordPosition a,
     WordPosition b,
   ) async {
-    final ordered = a <= b ? (a, b) : (b, a);
-    final pageObs = await ObservationRepository.instance.getObservationsForPage(
-      widget.pageNumber,
-    );
-    if (!mounted) return;
-    MemorizationObservation? created;
-    for (final obs in pageObs.reversed) {
-      if (obs.type == ObservationType.mutashabihat &&
-          obs.start == ordered.$1 &&
-          obs.end == ordered.$2 &&
-          obs.id != null) {
-        created = obs;
-        break;
+    var target = created;
+    if (target == null || target.id == null) {
+      final ordered = a <= b ? (a, b) : (b, a);
+      final pageObs =
+          await ObservationRepository.instance.getObservationsForPage(
+        widget.pageNumber,
+      );
+      if (!mounted) return;
+      for (final obs in pageObs.reversed) {
+        if (obs.type == ObservationType.mutashabihat &&
+            obs.start == ordered.$1 &&
+            obs.end == ordered.$2 &&
+            obs.id != null) {
+          target = obs;
+          break;
+        }
       }
     }
-    if (created == null) return;
+    if (target == null || target.id == null) return;
+
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) {
-      await showMutashabihatLinkSheet(context: context, observation: created);
+      await showMutashabihatLinkSheet(context: context, observation: target);
       return;
     }
+    _showMutashabihatCreatedSnackBar(messenger, target);
+  }
+
+  void _showMutashabihatCreatedSnackBar(
+    ScaffoldMessengerState messenger,
+    MemorizationObservation created,
+  ) {
     final palette = AppColors.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
@@ -569,7 +530,7 @@ class _MushafPageState extends State<MushafPage> {
                   if (!mounted) return;
                   showMutashabihatLinkSheet(
                     context: context,
-                    observation: created!,
+                    observation: created,
                   );
                 },
                 child: const Text(
@@ -583,7 +544,7 @@ class _MushafPageState extends State<MushafPage> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 visualDensity: VisualDensity.compact,
-                onPressed: () => messenger.hideCurrentSnackBar(),
+                onPressed: messenger.hideCurrentSnackBar,
               ),
             ],
           ),
@@ -684,30 +645,32 @@ class _MushafPageState extends State<MushafPage> {
                         segmentsListenable: _underlineNotifier,
                       ),
                       child: Text.rich(
-                      TextSpan(children: built.spans),
-                      key: _textKey,
-                      locale: const Locale("ar"),
-                      textAlign: TextAlign.center,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontFamily: _pageData.pageFont,
-                        package: 'qcf_quran',
-                        fontSize: isPortrait
-                            ? baseFontSize
-                            : (widget.pageNumber == 1 || widget.pageNumber == 2)
-                                ? 20 * widget.sp
-                                : baseFontSize - (17 * widget.sp),
-                        color: widget.theme.verseTextColor,
-                        height: isPortrait
-                            ? (widget.pageNumber == 1 || widget.pageNumber == 2)
-                                ? 2.2 * widget.h
-                                : widget.theme.verseHeight * widget.h
-                            : 4 * widget.h,
-                        letterSpacing: widget.theme.letterSpacing,
-                        wordSpacing: widget.theme.wordSpacing,
+                        TextSpan(children: built.spans),
+                        key: _textKey,
+                        locale: const Locale('ar'),
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: _pageData.pageFont,
+                          package: 'qcf_quran',
+                          fontSize: isPortrait
+                              ? baseFontSize
+                              : (widget.pageNumber == 1 ||
+                                      widget.pageNumber == 2)
+                                  ? 20 * widget.sp
+                                  : baseFontSize - (17 * widget.sp),
+                          color: widget.theme.verseTextColor,
+                          height: isPortrait
+                              ? (widget.pageNumber == 1 ||
+                                      widget.pageNumber == 2)
+                                  ? 2.2 * widget.h
+                                  : widget.theme.verseHeight * widget.h
+                              : 4 * widget.h,
+                          letterSpacing: widget.theme.letterSpacing,
+                          wordSpacing: widget.theme.wordSpacing,
+                        ),
                       ),
                     ),
-                  ),
                   ),
                 ),
               ),
@@ -717,110 +680,4 @@ class _MushafPageState extends State<MushafPage> {
       ),
     );
   }
-}
-
-/// Paints background highlight rectangles for active long-press word drag
-/// selection without rebuilding the QCF [TextSpan] tree on every pointer move.
-class MushafSelectionPainter extends CustomPainter {
-  final ValueListenable<List<Rect>> rectsListenable;
-  final Color color;
-
-  MushafSelectionPainter({
-    required this.rectsListenable,
-    required this.color,
-  }) : super(repaint: rectsListenable);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rects = rectsListenable.value;
-    if (rects.isEmpty) return;
-
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    for (final rect in rects) {
-      canvas.drawRect(rect, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant MushafSelectionPainter oldDelegate) =>
-      oldDelegate.rectsListenable != rectsListenable ||
-      oldDelegate.color != color;
-}
-
-/// Paints individual rounded pill boxes over each hidden word in Self-Test mode.
-class MushafWordMaskPainter extends CustomPainter {
-  final ValueListenable<List<Rect>> rectsListenable;
-  final Color color;
-
-  MushafWordMaskPainter({
-    required this.rectsListenable,
-    required this.color,
-  }) : super(repaint: rectsListenable);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rects = rectsListenable.value;
-    if (rects.isEmpty) return;
-
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    for (final rect in rects) {
-      if (rect.width <= 3 || rect.height <= 4) continue;
-      final topInset = rect.height * 0.24;
-      final bottomInset = rect.height * 0.20;
-      final pill = Rect.fromLTRB(
-        rect.left + 1.5,
-        rect.top + topInset,
-        rect.right - 1.5,
-        rect.bottom - bottomInset,
-      );
-      if (pill.width <= 0 || pill.height <= 0) continue;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(pill, const Radius.circular(6)),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant MushafWordMaskPainter oldDelegate) =>
-      oldDelegate.rectsListenable != rectsListenable ||
-      oldDelegate.color != color;
-}
-
-/// Paints dotted underlines below word bounding boxes for [ObservationDisplayMode.underline].
-class MushafDottedUnderlinePainter extends CustomPainter {
-  final ValueListenable<List<({Rect rect, Color color, double dotRadius})>>
-      segmentsListenable;
-
-  MushafDottedUnderlinePainter({required this.segmentsListenable})
-      : super(repaint: segmentsListenable);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final segments = segmentsListenable.value;
-    if (segments.isEmpty) return;
-
-    const dotSpacing = 5.0;
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    for (final segment in segments) {
-      paint.color = segment.color;
-      final dotRadius = segment.dotRadius;
-      final y = segment.rect.bottom - 8.0;
-      for (var x = segment.rect.left + dotRadius;
-          x <= segment.rect.right - dotRadius;
-          x += dotSpacing) {
-        canvas.drawCircle(Offset(x, y), dotRadius, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant MushafDottedUnderlinePainter oldDelegate) =>
-      oldDelegate.segmentsListenable != segmentsListenable;
 }

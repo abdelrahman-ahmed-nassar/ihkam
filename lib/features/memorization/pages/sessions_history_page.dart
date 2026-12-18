@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/arabic_formatters.dart';
+import '../../../core/widgets/app_empty_state.dart';
 import '../data/session_repository.dart';
 import '../models/review_session.dart';
-import '../utils/observation_text_helper.dart';
+import '../widgets/session_observation_card.dart';
 import '../widgets/session_sheets.dart';
 import 'flashcards_page.dart';
 
@@ -176,31 +178,13 @@ class _SessionsTab extends StatelessWidget {
     required this.onDeleteSession,
   });
 
-  String _rangeLabel(ReviewSession s) {
-    final start = s.startSurah;
-    final end = s.endSurah;
-    if (start == null) return '';
-    if (end == null || end == start) return getSurahNameArabic(start);
-    return '${getSurahNameArabic(start)} — ${getSurahNameArabic(end)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     if (sessions.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
+      return const AppEmptyState(
+        message:
             'لا توجد جلسات مسجلة بعد.\nيمكنك بدء جلسة مراجعة من القائمة الجانبية.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: palette.mutedInk,
-              fontSize: 15,
-              height: 1.6,
-            ),
-          ),
-        ),
       );
     }
 
@@ -211,10 +195,8 @@ class _SessionsTab extends StatelessWidget {
       itemBuilder: (context, index) {
         final item = sessions[index];
         final s = item.session;
-        final range = _rangeLabel(s);
-        final local = s.startedAt.toLocal();
-        final dateStr =
-            '${convertToArabicNumber('${local.year}')}/${convertToArabicNumber('${local.month}')}/${convertToArabicNumber('${local.day}')}';
+        final range = ArabicFormatters.surahRangeLabel(s.startSurah, s.endSurah);
+        final dateStr = ArabicFormatters.numericDate(s.startedAt.toLocal());
 
         return Material(
           color: palette.cardBg,
@@ -318,33 +300,13 @@ class _DailyLogTab extends StatelessWidget {
 
   const _DailyLogTab({required this.groups, required this.onJumpToPage});
 
-  String _formatDateLabel(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(date.year, date.month, date.day);
-    final diff = today.difference(target).inDays;
-    if (diff == 0) return 'اليوم';
-    if (diff == 1) return 'أمس';
-    return '${convertToArabicNumber('${date.year}')}/${convertToArabicNumber('${date.month}')}/${convertToArabicNumber('${date.day}')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     if (groups.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
+      return const AppEmptyState(
+        message:
             'لا توجد أنشطة مسجلة بعد.\nسجّل مواضع الإحكام أو راجعها ليظهر سجلّك اليومي هنا.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: palette.mutedInk,
-              fontSize: 15,
-              height: 1.6,
-            ),
-          ),
-        ),
       );
     }
 
@@ -360,7 +322,7 @@ class _DailyLogTab extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  _formatDateLabel(group.date),
+                  ArabicFormatters.relativeDate(group.date),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -390,8 +352,10 @@ class _DailyLogTab extends StatelessWidget {
                         endIndent: 12,
                         color: palette.borderSubtle,
                       ),
-                    _DailyEntryRow(
+                    SessionObservationCard(
                       entry: group.entries[i],
+                      wrappedInCard: false,
+                      showChevron: true,
                       onTap: () =>
                           onJumpToPage(group.entries[i].observation.pageNumber),
                     ),
@@ -402,98 +366,6 @@ class _DailyLogTab extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _DailyEntryRow extends StatelessWidget {
-  final SessionObservationEntry entry;
-  final VoidCallback onTap;
-
-  const _DailyEntryRow({required this.entry, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    final obs = entry.observation;
-    final surahName = getSurahNameArabic(obs.start.surah);
-    final verseLabel = convertToArabicNumber('${obs.start.verse}');
-    final snippet = extractObservationQcfSnippet(obs);
-    final note = obs.note?.trim();
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: obs.type.markerColor,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${obs.type.labelAr} • ${entry.action.labelAr}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: obs.type.swatchColor,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '$surahName • آية $verseLabel',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: palette.mutedInk,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_left_rounded,
-                  size: 18,
-                  color: palette.mutedInk,
-                ),
-              ],
-            ),
-            if (snippet.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                snippet,
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  fontFamily: qcfPageFont(obs.pageNumber),
-                  package: 'qcf_quran',
-                  fontSize: 20,
-                  color: palette.ink,
-                  height: 1.5,
-                ),
-              ),
-            ],
-            if (note != null && note.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                note,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: palette.mutedInk,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

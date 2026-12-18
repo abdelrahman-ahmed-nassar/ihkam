@@ -193,40 +193,27 @@ class SessionRepository {
       ORDER BY e.id DESC
     ''', [session.id]);
 
-    final entries = <SessionObservationEntry>[];
-    var createdCount = 0;
-    var repeatedCount = 0;
-    var masteredCount = 0;
-    final byType = <ObservationType, int>{};
-
-    for (final row in rows) {
-      final obs = MemorizationObservation.fromMap(row);
-      final action = SessionEventAction.fromKey(row['event_action'] as String);
-      final createdAt = DateTime.parse(row['event_created_at'] as String);
-      entries.add(
+    final entries = <SessionObservationEntry>[
+      for (final row in rows)
         SessionObservationEntry(
-          observation: obs,
-          action: action,
-          createdAt: createdAt,
+          observation: MemorizationObservation.fromMap(row),
+          action: SessionEventAction.fromKey(row['event_action'] as String),
+          createdAt: DateTime.parse(row['event_created_at'] as String),
         ),
-      );
-      switch (action) {
-        case SessionEventAction.created:
-          createdCount++;
-        case SessionEventAction.repeated:
-          repeatedCount++;
-        case SessionEventAction.mastered:
-          masteredCount++;
-      }
-      byType[obs.type] = (byType[obs.type] ?? 0) + 1;
+    ];
+    final counts = _tallyActions(entries);
+    final byType = <ObservationType, int>{};
+    for (final entry in entries) {
+      byType[entry.observation.type] =
+          (byType[entry.observation.type] ?? 0) + 1;
     }
 
     return SessionSummary(
       session: session,
       entries: entries,
-      createdCount: createdCount,
-      repeatedCount: repeatedCount,
-      masteredCount: masteredCount,
+      createdCount: counts.created,
+      repeatedCount: counts.repeated,
+      masteredCount: counts.mastered,
       byType: byType,
     );
   }
@@ -329,28 +316,35 @@ class SessionRepository {
         () {
           final entries = byDate[key]!
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          var created = 0;
-          var repeated = 0;
-          var mastered = 0;
-          for (final e in entries) {
-            switch (e.action) {
-              case SessionEventAction.created:
-                created++;
-              case SessionEventAction.repeated:
-                repeated++;
-              case SessionEventAction.mastered:
-                mastered++;
-            }
-          }
+          final counts = _tallyActions(entries);
           return DailyLogGroup(
             dateKey: key,
             date: DateTime.parse(key),
             entries: entries,
-            createdCount: created,
-            repeatedCount: repeated,
-            masteredCount: mastered,
+            createdCount: counts.created,
+            repeatedCount: counts.repeated,
+            masteredCount: counts.mastered,
           );
         }(),
     ];
+  }
+
+  static ({int created, int repeated, int mastered}) _tallyActions(
+    List<SessionObservationEntry> entries,
+  ) {
+    var created = 0;
+    var repeated = 0;
+    var mastered = 0;
+    for (final e in entries) {
+      switch (e.action) {
+        case SessionEventAction.created:
+          created++;
+        case SessionEventAction.repeated:
+          repeated++;
+        case SessionEventAction.mastered:
+          mastered++;
+      }
+    }
+    return (created: created, repeated: repeated, mastered: mastered);
   }
 }

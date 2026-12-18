@@ -9,6 +9,7 @@ import 'package:ihkam/features/memorization/data/analytics_repository.dart';
 import 'package:ihkam/features/memorization/data/observation_repository.dart';
 import 'package:ihkam/features/memorization/data/session_repository.dart';
 import 'package:ihkam/features/memorization/models/memorization_observation.dart';
+import 'package:ihkam/features/memorization/models/observation_display_mode.dart';
 import 'package:ihkam/features/memorization/models/review_session.dart';
 import 'package:ihkam/features/mushaf/controllers/mushaf_observation_controller.dart';
 import 'package:ihkam/features/memorization/utils/flashcard_text_helper.dart';
@@ -254,6 +255,10 @@ void main() {
     expect(
       tester.widget<MushafPage>(find.byType(MushafPage)).observations,
       hasLength(1),
+    );
+    expect(
+      tester.widget<MushafPage>(find.byType(MushafPage)).displayMode,
+      ObservationDisplayMode.textColor,
     );
 
     await tester.tap(find.byIcon(Icons.menu));
