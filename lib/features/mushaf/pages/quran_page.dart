@@ -4,7 +4,9 @@ import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme_controller.dart';
 import '../../../core/update/app_update_checker.dart';
+import '../../../core/utils/reading_wakelock.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/pages/analytics_page.dart';
 import '../../memorization/pages/flashcards_page.dart';
@@ -49,7 +51,7 @@ class QuranPage extends StatefulWidget {
   State<QuranPage> createState() => _QuranPageState();
 }
 
-class _QuranPageState extends State<QuranPage> {
+class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey _tourIndexBarKey = GlobalKey();
   final GlobalKey _tourMenuKey = GlobalKey();
@@ -61,10 +63,17 @@ class _QuranPageState extends State<QuranPage> {
   late final MushafObservationController _controller;
   late final BookmarkRepository _bookmarkRepository;
   Set<int> _bookmarkedPages = const {};
+  AppThemeController? _themeController;
+  bool _isRouteCurrent = true;
+  bool _isAppResumed = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _isAppResumed =
+        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
     _currentPage = QuranPage.clampPage(widget.initialPageNumber);
     _pageController = PageController(initialPage: _currentPage - 1);
     _controller = MushafObservationController(
@@ -81,6 +90,27 @@ class _QuranPageState extends State<QuranPage> {
         _maybeStartTour();
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _themeController = AppThemeController.maybeOf(context);
+    _isRouteCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    _syncWakelock();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppResumed = state == AppLifecycleState.resumed;
+    _syncWakelock();
+  }
+
+  void _syncWakelock() {
+    final keepScreenOn = _themeController?.keepScreenOn ?? true;
+    ReadingWakelock.setEnabled(
+      keepScreenOn && _isRouteCurrent && _isAppResumed,
+    );
   }
 
   Future<void> _loadBookmarks() async {
@@ -106,6 +136,8 @@ class _QuranPageState extends State<QuranPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ReadingWakelock.setEnabled(false);
     if (_tourOverlayEntry?.mounted ?? false) {
       _tourOverlayEntry?.remove();
     }

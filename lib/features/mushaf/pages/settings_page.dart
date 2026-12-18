@@ -35,11 +35,17 @@ class SettingsPage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            if (controller != null)
+            if (controller != null) ...[
               _AppearanceSection(
                 palette: palette,
                 controller: controller,
               ),
+              const SizedBox(height: 24),
+              _ReadingSection(
+                palette: palette,
+                controller: controller,
+              ),
+            ],
           ],
         ),
       ),
@@ -137,6 +143,71 @@ class _AppearanceSection extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ReadingSection extends StatelessWidget {
+  final AppPalette palette;
+  final AppThemeController controller;
+
+  const _ReadingSection({
+    required this.palette,
+    required this.controller,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            'القراءة',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: palette.ink,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Material(
+          color: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: palette.borderSubtle),
+          ),
+          child: SwitchListTile.adaptive(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            secondary: Icon(
+              Icons.light_mode_outlined,
+              color: palette.ink,
+            ),
+            title: Text(
+              'إبقاء الشاشة مضاءة',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: palette.ink,
+              ),
+            ),
+            subtitle: Text(
+              'منع إطفاء الشاشة تلقائياً أثناء قراءة المصحف',
+              style: TextStyle(
+                fontSize: 12,
+                color: palette.mutedInk,
+              ),
+            ),
+            activeTrackColor: palette.accentGreen,
+            value: controller.keepScreenOn,
+            onChanged: controller.setKeepScreenOn,
+          ),
         ),
       ],
     );

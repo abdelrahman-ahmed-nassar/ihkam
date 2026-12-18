@@ -3,23 +3,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_colors.dart';
 
-/// Manages the active [AppThemeStyle] and Night Mode state, persisted in
-/// [SharedPreferences].
+/// Manages the active [AppThemeStyle], Night Mode, and reading screen-awake
+/// preference, persisted in [SharedPreferences].
 class AppThemeController extends ChangeNotifier {
   static const themeStyleKey = 'app_theme_style';
   static const nightModeKey = 'app_night_mode';
+  static const keepScreenOnKey = 'app_keep_screen_on';
 
   AppThemeStyle _style;
   bool _isNightMode;
+  bool _keepScreenOn;
 
   AppThemeController({
     AppThemeStyle initialStyle = AppThemeStyle.parchment,
     bool initialNightMode = false,
+    bool initialKeepScreenOn = true,
   })  : _style = initialStyle,
-        _isNightMode = initialNightMode;
+        _isNightMode = initialNightMode,
+        _keepScreenOn = initialKeepScreenOn;
 
   AppThemeStyle get style => _style;
   bool get isNightMode => _isNightMode;
+  bool get keepScreenOn => _keepScreenOn;
 
   AppPalette get palette => AppPalette.resolve(
         style: _style,
@@ -31,9 +36,11 @@ class AppThemeController extends ChangeNotifier {
     final p = prefs ?? await SharedPreferences.getInstance();
     final style = AppThemeStyle.fromKey(p.getString(themeStyleKey));
     final isNightMode = p.getBool(nightModeKey) ?? false;
+    final keepScreenOn = p.getBool(keepScreenOnKey) ?? true;
     return AppThemeController(
       initialStyle: style,
       initialNightMode: isNightMode,
+      initialKeepScreenOn: keepScreenOn,
     );
   }
 
@@ -55,6 +62,14 @@ class AppThemeController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(nightModeKey, enabled);
+  }
+
+  Future<void> setKeepScreenOn(bool enabled) async {
+    if (_keepScreenOn == enabled) return;
+    _keepScreenOn = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(keepScreenOnKey, enabled);
   }
 
   static AppThemeController? maybeOf(BuildContext context) {
