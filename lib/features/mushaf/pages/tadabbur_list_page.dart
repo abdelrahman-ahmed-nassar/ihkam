@@ -110,7 +110,7 @@ class _TadabburListPageState extends State<TadabburListPage> {
                             child: Padding(
                               padding: const EdgeInsets.all(24),
                               child: Text(
-                                'لا توجد تدبرات مسجلة بعد.\nاضغط على أي آية في المصحف لإضافة تدبر.',
+                                'لا توجد تدبرات مسجلة بعد.\nاضغط على رقم الآية في المصحف لإضافة تدبر.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: palette.mutedInk,

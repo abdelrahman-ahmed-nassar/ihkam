@@ -21,8 +21,8 @@ import 'mushaf_painters.dart';
 export 'mushaf_painters.dart';
 
 /// Renders a single Mushaf page with per-word QCF spans, supporting
-/// long-press-and-drag word range selection and tapping an ayah to open its
-/// detail sheet.
+/// long-press-and-drag word range selection and tapping an ayah number to open
+/// its detail sheet.
 class MushafPage extends StatefulWidget {
   final int pageNumber;
   final QcfThemeData theme;
@@ -574,7 +574,6 @@ class _MushafPageState extends State<MushafPage> {
     if (_selection != null) return;
     final ayah = _hitTester.hitTestAyah(
       textKey: _textKey,
-      wordEntries: _wordEntries,
       verseEndEntries: _verseEndEntries,
       globalPosition: details.globalPosition,
     );

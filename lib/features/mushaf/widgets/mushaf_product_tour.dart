@@ -86,7 +86,7 @@ class MushafProductTour {
           icon: Icons.touch_app_outlined,
           title: 'التفاعل مع الآية',
           description:
-              'اضغط على أي آية لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
+              'اضغط على رقم الآية لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
           highlightCenterRegion: true,
           highlightRadius: 16,
         ),
