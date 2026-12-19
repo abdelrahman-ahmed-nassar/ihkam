@@ -19,12 +19,29 @@ class AppDatabase {
 
   Database? _db;
   Future<Database>? _openingFuture;
+  final String _dbFileName;
   final String? _customPath;
 
-  AppDatabase._([this._customPath]);
+  AppDatabase._({String dbFileName = dbName, String? customPath})
+      : _dbFileName = dbFileName,
+        _customPath = customPath;
 
   /// Creates an isolated database instance (e.g. [inMemoryDatabasePath] in tests).
-  factory AppDatabase.withPath(String path) => AppDatabase._(path);
+  factory AppDatabase.withPath(String path) =>
+      AppDatabase._(customPath: path);
+
+  /// Creates a database instance backed by [fileName] in the platform DB folder.
+  factory AppDatabase.forFileName(String fileName) =>
+      AppDatabase._(dbFileName: fileName);
+
+  bool get isCustomPath => _customPath != null;
+
+  String get fileName => _dbFileName;
+
+  static Future<void> deleteDatabaseFile(String fileName) async {
+    final dbPath = p.join(await getDatabasesPath(), fileName);
+    await deleteDatabase(dbPath);
+  }
 
   Future<Database> get database {
     final existing = _db;
@@ -34,7 +51,7 @@ class AppDatabase {
 
   Future<Database> _open() async {
     try {
-      final dbPath = _customPath ?? p.join(await getDatabasesPath(), dbName);
+      final dbPath = _customPath ?? p.join(await getDatabasesPath(), _dbFileName);
       final opened = await openDatabase(
         dbPath,
         version: dbVersion,
@@ -295,8 +312,16 @@ class AppDatabase {
   }
 
   Future<void> close() async {
+    final opening = _openingFuture;
     _openingFuture = null;
-    await _db?.close();
+    if (opening != null) {
+      try {
+        final opened = await opening;
+        await opened.close();
+      } catch (_) {}
+    } else {
+      await _db?.close();
+    }
     _db = null;
   }
 }

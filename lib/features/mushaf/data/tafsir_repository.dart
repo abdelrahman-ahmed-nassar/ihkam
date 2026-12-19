@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/accounts/account_preferences.dart';
 import '../../../core/quran/quran_metadata.dart';
 
 /// Upstream API provider used to fetch a tafsir edition on demand.
@@ -159,12 +160,17 @@ class TafsirRepository {
 
   Future<TafsirSource> getSelectedSource() async {
     final prefs = await SharedPreferences.getInstance();
-    return tafsirSourceById(prefs.getString(_selectedSourcePrefsKey));
+    return tafsirSourceById(
+      prefs.getString(AccountPreferences.scopedKey(_selectedSourcePrefsKey)),
+    );
   }
 
   Future<void> setSelectedSourceId(String sourceId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_selectedSourcePrefsKey, sourceId);
+    await prefs.setString(
+      AccountPreferences.scopedKey(_selectedSourcePrefsKey),
+      sourceId,
+    );
   }
 
   /// Fetches tafsir for `(surah, verse)` from the remote API and returns the

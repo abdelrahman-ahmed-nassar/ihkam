@@ -1,0 +1,49 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'user_account.dart';
+
+/// Namespaces per-account [SharedPreferences] keys while keeping the legacy
+/// `'default'` account unprefixed for seamless upgrades and test compatibility.
+abstract final class AccountPreferences {
+  static const List<String> _legacyDefaultKeys = [
+    'last_read_page',
+    'show_markers',
+    'observation_display_mode',
+    'visible_marker_types',
+    'show_gharib_highlights',
+    'selected_tafsir_source_id',
+    'app_theme_style',
+    'app_night_mode',
+  ];
+
+  static String activeAccountId = UserAccount.defaultId;
+
+  static String scopedKey(String baseKey, [String? accountId]) {
+    final id = accountId ?? activeAccountId;
+    if (id == UserAccount.defaultId) return baseKey;
+    return 'profile_${id}_$baseKey';
+  }
+
+  static String prefixFor(String accountId) => 'profile_${accountId}_';
+
+  /// Removes all persisted per-account preferences for [accountId].
+  static Future<void> clearForAccount(
+    SharedPreferences prefs,
+    String accountId,
+  ) async {
+    if (accountId == UserAccount.defaultId) {
+      for (final key in _legacyDefaultKeys) {
+        await prefs.remove(key);
+      }
+      return;
+    }
+    final prefix = prefixFor(accountId);
+    final toRemove = prefs
+        .getKeys()
+        .where((k) => k.startsWith(prefix))
+        .toList(growable: false);
+    for (final key in toRemove) {
+      await prefs.remove(key);
+    }
+  }
+}

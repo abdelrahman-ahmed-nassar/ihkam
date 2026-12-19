@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
+import '../../../core/accounts/account_controller.dart';
 import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_controller.dart';
 import '../../../core/update/app_update_checker.dart';
 import '../../../core/utils/reading_wakelock.dart';
+import '../../accounts/widgets/accounts_sheet.dart';
 import '../../memorization/data/observation_repository.dart';
 import '../../memorization/pages/analytics_page.dart';
 import '../../memorization/pages/flashcards_page.dart';
@@ -413,8 +415,23 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       Navigator.of(context)
           .push<void>(MaterialPageRoute(builder: (_) => const AboutPage()));
 
-  Future<void> _openSettings() => Navigator.of(context)
-      .push<void>(MaterialPageRoute(builder: (_) => const SettingsPage()));
+  Future<void> _openSettings() async {
+    await _controller.saveLastPage(_currentPage);
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const SettingsPage()));
+  }
+
+  Future<void> _openAccounts() async {
+    final accountController = AccountController.maybeOf(context);
+    if (accountController == null) return;
+    await _controller.saveLastPage(_currentPage);
+    if (!mounted) return;
+    await showAccountsSheet(
+      context: context,
+      controller: accountController,
+    );
+  }
 
   Future<void> _openIndex(int initialTabIndex) async {
     final meta = _currentMeta();
@@ -445,6 +462,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final accountController = AccountController.maybeOf(context);
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: palette.paperBg,
@@ -458,6 +476,8 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
           onToggleMarkerType: _controller.toggleMarkerType,
           showGharib: _controller.showGharib,
           onToggleGharib: _controller.toggleGharib,
+          activeAccount: accountController?.activeAccount,
+          onOpenAccounts: accountController == null ? null : _openAccounts,
           onOpenSettings: _openSettings,
           onStartOrOpenSession: _startOrOpenSession,
           onOpenSessionsHistory: _openSessionsHistory,

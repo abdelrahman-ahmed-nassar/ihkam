@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../accounts/account_preferences.dart';
 import 'app_colors.dart';
 
 /// Manages the active [AppThemeStyle], Night Mode, and reading screen-awake
@@ -34,14 +35,31 @@ class AppThemeController extends ChangeNotifier {
   /// Loads persisted theme settings from [prefs] (or [SharedPreferences.getInstance]).
   static Future<AppThemeController> load([SharedPreferences? prefs]) async {
     final p = prefs ?? await SharedPreferences.getInstance();
-    final style = AppThemeStyle.fromKey(p.getString(themeStyleKey));
-    final isNightMode = p.getBool(nightModeKey) ?? false;
+    final style = AppThemeStyle.fromKey(
+      p.getString(AccountPreferences.scopedKey(themeStyleKey)),
+    );
+    final isNightMode =
+        p.getBool(AccountPreferences.scopedKey(nightModeKey)) ?? false;
     final keepScreenOn = p.getBool(keepScreenOnKey) ?? true;
     return AppThemeController(
       initialStyle: style,
       initialNightMode: isNightMode,
       initialKeepScreenOn: keepScreenOn,
     );
+  }
+
+  /// Reloads theme settings for the currently active account.
+  Future<void> reload([SharedPreferences? prefs]) async {
+    final p = prefs ?? await SharedPreferences.getInstance();
+    final nextStyle = AppThemeStyle.fromKey(
+      p.getString(AccountPreferences.scopedKey(themeStyleKey)),
+    );
+    final nextNightMode =
+        p.getBool(AccountPreferences.scopedKey(nightModeKey)) ?? false;
+    if (_style == nextStyle && _isNightMode == nextNightMode) return;
+    _style = nextStyle;
+    _isNightMode = nextNightMode;
+    notifyListeners();
   }
 
   Future<void> setStyle(AppThemeStyle style) async {
@@ -51,8 +69,8 @@ class AppThemeController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await Future.wait([
-      prefs.setString(themeStyleKey, style.key),
-      prefs.setBool(nightModeKey, false),
+      prefs.setString(AccountPreferences.scopedKey(themeStyleKey), style.key),
+      prefs.setBool(AccountPreferences.scopedKey(nightModeKey), false),
     ]);
   }
 
@@ -61,7 +79,7 @@ class AppThemeController extends ChangeNotifier {
     _isNightMode = enabled;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(nightModeKey, enabled);
+    await prefs.setBool(AccountPreferences.scopedKey(nightModeKey), enabled);
   }
 
   Future<void> setKeepScreenOn(bool enabled) async {

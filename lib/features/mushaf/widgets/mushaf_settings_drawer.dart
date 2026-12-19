@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/accounts/user_account.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/pill_segmented_control.dart';
+import '../../accounts/widgets/account_avatar.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/models/observation_type.dart';
 import '../data/gharib_repository.dart';
@@ -14,6 +16,8 @@ class MushafSettingsDrawer extends StatelessWidget {
   final ValueChanged<ObservationType> onToggleMarkerType;
   final bool showGharib;
   final VoidCallback? onToggleGharib;
+  final UserAccount? activeAccount;
+  final VoidCallback? onOpenAccounts;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onStartOrOpenSession;
   final VoidCallback? onOpenSessionsHistory;
@@ -37,6 +41,8 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.onToggleMarkerType,
     this.showGharib = false,
     this.onToggleGharib,
+    this.activeAccount,
+    this.onOpenAccounts,
     this.onOpenSettings,
     this.onStartOrOpenSession,
     this.onOpenSessionsHistory,
@@ -67,32 +73,32 @@ class MushafSettingsDrawer extends StatelessWidget {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
-                    child: Text(
-                      'الإعدادات',
-
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: palette.ink,
+                  if (activeAccount != null && onOpenAccounts != null) ...[
+                    _DrawerAccountHeader(
+                      palette: palette,
+                      account: activeAccount!,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onOpenAccounts!();
+                      },
+                    ),
+                    Divider(color: palette.borderSubtle, height: 1),
+                  ] else ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                      child: Text(
+                        'إحكام',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: palette.ink,
+                        ),
                       ),
                     ),
-                  ),
-                  Divider(color: palette.borderSubtle, height: 1),
+                    Divider(color: palette.borderSubtle, height: 1),
+                  ],
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
-                    child: Text(
-                      'العرض',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: palette.mutedInk,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -356,6 +362,60 @@ class MushafSettingsDrawer extends StatelessWidget {
         color: showGharib ? GharibRepository.swatchColor : palette.borderSubtle,
       ),
       onSelected: (_) => onToggleGharib?.call(),
+    );
+  }
+}
+
+class _DrawerAccountHeader extends StatelessWidget {
+  final AppPalette palette;
+  final UserAccount account;
+  final VoidCallback onTap;
+
+  const _DrawerAccountHeader({
+    required this.palette,
+    required this.account,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(
+          children: [
+            AccountAvatar(account: account, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                account.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: palette.cardBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: palette.borderSubtle),
+              ),
+              child: Icon(
+                Icons.swap_horiz_rounded,
+                size: 18,
+                color: palette.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

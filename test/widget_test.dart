@@ -264,7 +264,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
 
-    expect(find.text('الإعدادات'), findsOneWidget);
+    expect(find.text('علامات الإحكام'), findsOneWidget);
     await tester.tap(find.text('إيقاف'));
     await tester.pumpAndSettle();
 
