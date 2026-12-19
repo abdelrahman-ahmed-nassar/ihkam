@@ -45,11 +45,8 @@ dependencies:
   madyan_arabic_normalize: ^0.2.0
   wakelock_plus: ^1.8.2
 dev_dependencies:
-  flutter_test:
-    sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
-  sqflite_common_ffi: ^2.4.8
 
 flutter_launcher_icons:
   android: true

@@ -115,7 +115,7 @@ For a connected iPhone, select a development team in Xcode and use `flutter run 
 
 ### Local release workflow (`scripts/release.sh`)
 
-To bump the version, run checks (`flutter pub get`, `flutter analyze --no-pub`, `flutter test`), and package release artifacts for all channels into `dist/v<version>/`:
+To bump the version, run checks (`flutter pub get`, `flutter analyze --no-pub`), and package release artifacts for all channels into `dist/v<version>/`:
 
 ```sh
 # Build current version for Android channels (Telegram, Google Play)
@@ -133,7 +133,7 @@ Available flags:
 - `--version <X.Y.Z+N>` — set an explicit version in `pubspec.yaml`
 - `--ios` — also build the iOS `.ipa` on macOS
 - `--no-split` — skip `--split-per-abi` APKs
-- `--skip-checks` — skip `flutter analyze` and `flutter test`
+- `--skip-checks` — skip `flutter analyze`
 - `--commit` — commit `pubspec.yaml` and create an annotated git tag `v<version>`
 
 Each run outputs `Ihkam-v<version>-universal.apk`, per-ABI APKs (`-arm64-v8a.apk`, `-armeabi-v7a.apk`, `-x86_64.apk`) for Telegram, `Ihkam-v<version>.aab` for Google Play, optional `Ihkam-v<version>.ipa` for TestFlight/App Store, `SHA256SUMS.txt`, and `RELEASE_NOTES.txt`.

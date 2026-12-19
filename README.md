@@ -9,4 +9,4 @@ flutter pub get
 flutter run
 ```
 
-Run `flutter analyze` and `flutter test` to verify locally.
+Run `flutter analyze` to verify locally.

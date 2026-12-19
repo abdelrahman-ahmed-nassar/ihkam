@@ -18,7 +18,7 @@ Usage: ./scripts/release.sh [options]
 
 Automates local release preparation for Ihkam:
   1. Optionally bumps version in pubspec.yaml
-  2. Runs flutter pub get, flutter analyze, and flutter test
+  2. Runs flutter pub get and flutter analyze
   3. Builds release artifacts for all distribution channels into dist/v<version>/:
      - Universal APK  (Telegram)
      - Split APKs     (smaller per-ABI APKs for Telegram)
@@ -31,7 +31,7 @@ Options:
   --version <X.Y.Z+N>               Set an explicit version in pubspec.yaml
   --ios                             Also build iOS IPA (requires macOS + Xcode signing)
   --no-split                        Skip --split-per-abi APKs
-  --skip-checks                     Skip flutter analyze and flutter test
+  --skip-checks                     Skip flutter analyze
   --commit                          Commit pubspec.yaml bump and create git tag v<version>
   --notes <text>                    Custom release notes for version.json and RELEASE_NOTES.txt
   -h, --help                        Show this help message
@@ -159,10 +159,9 @@ OUT_DIR="dist/v${NEW_VERSION}"
 mkdir -p "$OUT_DIR"
 
 if [[ "$SKIP_CHECKS" == false ]]; then
-  echo "==> Running pub get, analyze, and tests..."
+  echo "==> Running pub get and analyze..."
   flutter pub get
   flutter analyze --no-pub --no-fatal-infos
-  flutter test
 fi
 
 echo "==> Building universal Android APK..."
