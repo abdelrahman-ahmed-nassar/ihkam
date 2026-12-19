@@ -101,7 +101,7 @@ class QcfPageData {
       final end = int.parse(r['end'].toString());
 
       for (int v = start; v <= end; v++) {
-        final rawQcf = getVerseQCF(surah, v, verseEndSymbol: true);
+        final rawQcf = getVerseQCFFast(surah, v, verseEndSymbol: true);
         final hasTrailingNewline = rawQcf.endsWith('\n');
         final withoutNewline = hasTrailingNewline
             ? rawQcf.substring(0, rawQcf.length - 1)
@@ -280,7 +280,6 @@ class QcfPageData {
           fontFamily: pageData.pageFont,
           package: 'qcf_quran',
           color: verseEndStyle?.color ?? theme.verseNumberColor,
-          shadows: const [],
           // Inherit the parent line height when highlighted so the background
           // band matches surrounding words without top/bottom white notches.
           height:

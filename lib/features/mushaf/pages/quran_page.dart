@@ -74,6 +74,8 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   double? _cachedVerseHeight;
   bool _isRouteCurrent = true;
   bool _isAppResumed = true;
+  bool _isPageScrolling = false;
+  int? _pendingSettledPage;
 
   int get _currentPage => _currentPageNotifier.value;
 
@@ -118,10 +120,19 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
 
   void _schedulePrewarmAround(int page) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (mounted && !_isPageScrolling) {
         _prewarmAdjacentPages(page);
       }
     });
+  }
+
+  void _flushSettledPageWork() {
+    final settledPage = _pendingSettledPage;
+    if (settledPage == null) return;
+    _pendingSettledPage = null;
+    _controller.saveLastPage(settledPage);
+    _controller.preloadAround(settledPage);
+    _schedulePrewarmAround(settledPage);
   }
 
   @override
@@ -466,34 +477,36 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            ListenableBuilder(
-              listenable: Listenable.merge([
-                _currentPageNotifier,
-                _bookmarkedPagesNotifier,
-                _controller,
-              ]),
-              builder: (context, _) {
-                final page = _currentPage;
-                final meta = _currentMeta();
-                return MushafTopHud(
-                  pageNumber: page,
-                  surahLabel:
-                      '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}',
-                  pageLabel: convertToArabicNumber('$page'),
-                  juzLabel:
-                      'الجزء ${convertToArabicNumber('${meta.juz}')} (${convertToArabicNumber('8')}/${convertToArabicNumber('${meta.rubInJuz}')})',
-                  isBookmarked: _bookmarkedPagesNotifier.value.contains(page),
-                  hasActiveSession: _controller.activeSession != null,
-                  activeSessionCount: _controller.activeSessionObservationCount,
-                  onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
-                  onToggleBookmark: _toggleCurrentPageBookmark,
-                  onTapSessionPill: _openActiveSessionSummary,
-                  onOpenIndex: _openIndex,
-                  menuButtonKey: _tourMenuKey,
-                  indexBarKey: _tourIndexBarKey,
-                  bookmarkButtonKey: _tourBookmarkKey,
-                );
-              },
+            RepaintBoundary(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([
+                  _currentPageNotifier,
+                  _bookmarkedPagesNotifier,
+                  _controller,
+                ]),
+                builder: (context, _) {
+                  final page = _currentPage;
+                  final meta = _currentMeta();
+                  return MushafTopHud(
+                    pageNumber: page,
+                    surahLabel:
+                        '${convertToArabicNumber('${meta.surah}')} ${getSurahNameArabic(meta.surah)}',
+                    pageLabel: convertToArabicNumber('$page'),
+                    juzLabel:
+                        'الجزء ${convertToArabicNumber('${meta.juz}')} (${convertToArabicNumber('8')}/${convertToArabicNumber('${meta.rubInJuz}')})',
+                    isBookmarked: _bookmarkedPagesNotifier.value.contains(page),
+                    hasActiveSession: _controller.activeSession != null,
+                    activeSessionCount: _controller.activeSessionObservationCount,
+                    onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
+                    onToggleBookmark: _toggleCurrentPageBookmark,
+                    onTapSessionPill: _openActiveSessionSummary,
+                    onOpenIndex: _openIndex,
+                    menuButtonKey: _tourMenuKey,
+                    indexBarKey: _tourIndexBarKey,
+                    bookmarkButtonKey: _tourBookmarkKey,
+                  );
+                },
+              ),
             ),
             Expanded(
               key: _tourMushafBodyKey,
@@ -518,17 +531,29 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                       size: constraints.biggest,
                       padding: EdgeInsets.zero,
                     ),
-                    child: PageView.builder(
-                      controller: _pageController,
-                      allowImplicitScrolling: true,
-                      itemCount: totalPagesCount,
-                      onPageChanged: (index) {
-                        final page = index + 1;
-                        _currentPageNotifier.value = page;
-                        _controller.saveLastPage(page);
-                        _controller.preloadAround(page);
-                        _schedulePrewarmAround(page);
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification.depth != 0) return false;
+                        if (notification is ScrollStartNotification) {
+                          _isPageScrolling = true;
+                        } else if (notification is ScrollEndNotification) {
+                          _isPageScrolling = false;
+                          _flushSettledPageWork();
+                        }
+                        return false;
                       },
+                      child: PageView.builder(
+                        controller: _pageController,
+                        allowImplicitScrolling: true,
+                        itemCount: totalPagesCount,
+                        onPageChanged: (index) {
+                          final page = index + 1;
+                          _currentPageNotifier.value = page;
+                          _pendingSettledPage = page;
+                          if (!_isPageScrolling) {
+                            _flushSettledPageWork();
+                          }
+                        },
                       itemBuilder: (context, index) {
                         final page = index + 1;
                         return ListenableBuilder(
@@ -572,6 +597,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                           ),
                         );
                       },
+                    ),
                     ),
                   );
                 },

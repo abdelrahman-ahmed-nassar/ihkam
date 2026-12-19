@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ihkam/core/quran/qcf_text_helper.dart';
 import 'package:ihkam/features/mushaf/utils/qcf_page_span_builder.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
@@ -197,4 +198,21 @@ void main() {
       }
     },
   );
+
+  test('getVerseQCFFast and getVerseFast match qcf_quran lookups', () {
+    for (final (surah, verse) in [(1, 1), (2, 255), (9, 41), (78, 1), (114, 6)]) {
+      expect(
+        getVerseQCFFast(surah, verse, verseEndSymbol: true),
+        getVerseQCF(surah, verse, verseEndSymbol: true),
+      );
+      expect(
+        getVerseQCFFast(surah, verse, verseEndSymbol: false),
+        getVerseQCF(surah, verse, verseEndSymbol: false),
+      );
+      expect(
+        getVerseFast(surah, verse),
+        getVerse(surah, verse, verseEndSymbol: false),
+      );
+    }
+  });
 }

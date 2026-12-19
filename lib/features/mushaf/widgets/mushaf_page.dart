@@ -87,6 +87,7 @@ class MushafPage extends StatefulWidget {
 
 class _MushafPageState extends State<MushafPage> {
   final GlobalKey _textKey = GlobalKey();
+  final ScrollController _verticalScrollController = ScrollController();
   final MushafWordHitTester _hitTester = MushafWordHitTester();
   late QcfPageData _pageData;
   List<WordSpanEntry> _wordEntries = const [];
@@ -121,6 +122,7 @@ class _MushafPageState extends State<MushafPage> {
 
   @override
   void dispose() {
+    _verticalScrollController.dispose();
     _observationsNotifier.dispose();
     _underlineNotifier.dispose();
     _maskNotifier.dispose();
@@ -316,30 +318,39 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   TextStyle? _highlightStyleForWord(WordPosition pos) {
-    if (!_isAyahRevealed(pos.surah, pos.verse)) {
+    if (widget.maskUnrevealedAyahs && !_isAyahRevealed(pos.surah, pos.verse)) {
       return const TextStyle(color: Colors.transparent);
     }
     if (widget.displayMode == ObservationDisplayMode.off) return null;
-    final matchedObs = MushafOverlayCalculator.matchObservationAt(
-      widget.observations,
-      pos,
-    );
-    if (matchedObs != null) return _styleForObservation(matchedObs);
-    return widget.showGharib &&
-            MushafOverlayCalculator.isGharibWord(_gharibGlyphRanges, pos)
-        ? _styleForGharib()
-        : null;
+    if (widget.observations.isNotEmpty) {
+      final matchedObs = MushafOverlayCalculator.matchObservationAt(
+        widget.observations,
+        pos,
+      );
+      if (matchedObs != null) return _styleForObservation(matchedObs);
+    }
+    if (widget.showGharib &&
+        _gharibGlyphRanges.isNotEmpty &&
+        MushafOverlayCalculator.isGharibWord(_gharibGlyphRanges, pos)) {
+      return _styleForGharib();
+    }
+    return null;
   }
 
   TextStyle? _highlightStyleForVerseEnd(int surah, int verse, int wordCount) {
-    if (wordCount <= 0) return null;
-    if (!_isAyahRevealed(surah, verse)) return null;
+    if (wordCount <= 0 ||
+        widget.observations.isEmpty ||
+        widget.displayMode == ObservationDisplayMode.off) {
+      return null;
+    }
+    if (widget.maskUnrevealedAyahs && !_isAyahRevealed(surah, verse)) {
+      return null;
+    }
     final lastWord = WordPosition(
       surah: surah,
       verse: verse,
       wordIndex: wordCount - 1,
     );
-    if (widget.displayMode == ObservationDisplayMode.off) return null;
     MemorizationObservation? matchedObs;
     for (final obs in widget.observations) {
       if (obs.contains(lastWord) &&
@@ -592,10 +603,10 @@ class _MushafPageState extends State<MushafPage> {
     }
 
     final baseFontSize = getFontSize(widget.pageNumber, context) * widget.sp;
-    final screenSize = MediaQuery.of(context).size;
+    final screenSize = MediaQuery.sizeOf(context);
     final palette = AppColors.of(context);
     final isPortrait =
-        MediaQuery.of(context).orientation == Orientation.portrait;
+        MediaQuery.orientationOf(context) == Orientation.portrait;
 
     if (_cachedBuiltSpans == null ||
         _cachedScreenSize != screenSize ||
@@ -616,6 +627,46 @@ class _MushafPageState extends State<MushafPage> {
     }
     final built = _cachedBuiltSpans!;
 
+    Widget pageContent = CustomPaint(
+      painter: MushafDottedUnderlinePainter(
+        segmentsListenable: _underlineNotifier,
+      ),
+      child: Text.rich(
+        TextSpan(children: built.spans),
+        key: _textKey,
+        locale: const Locale('ar'),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.rtl,
+        style: TextStyle(
+          fontFamily: _pageData.pageFont,
+          package: 'qcf_quran',
+          fontSize: isPortrait
+              ? baseFontSize
+              : (widget.pageNumber == 1 || widget.pageNumber == 2)
+                  ? 20 * widget.sp
+                  : baseFontSize - (17 * widget.sp),
+          color: widget.theme.verseTextColor,
+          height: isPortrait
+              ? (widget.pageNumber == 1 || widget.pageNumber == 2)
+                  ? 2.2 * widget.h
+                  : widget.theme.verseHeight * widget.h
+              : 4 * widget.h,
+          letterSpacing: widget.theme.letterSpacing,
+          wordSpacing: widget.theme.wordSpacing,
+        ),
+      ),
+    );
+
+    if (widget.maskUnrevealedAyahs) {
+      pageContent = CustomPaint(
+        painter: MushafWordMaskPainter(
+          rectsListenable: _maskNotifier,
+          color: palette.borderSubtle.withValues(alpha: 0.52),
+        ),
+        child: pageContent,
+      );
+    }
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTapUp: _onTapUp,
@@ -624,7 +675,10 @@ class _MushafPageState extends State<MushafPage> {
       onLongPressEnd: _onLongPressEnd,
       onLongPressCancel: _onLongPressCancel,
       child: Scrollbar(
+        controller: _verticalScrollController,
         child: SingleChildScrollView(
+          controller: _verticalScrollController,
+          primary: false,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: screenSize.height),
             child: SizedBox(
@@ -635,43 +689,7 @@ class _MushafPageState extends State<MushafPage> {
                     rectsListenable: _selectionRectsNotifier,
                     color: palette.selectionTint,
                   ),
-                  child: CustomPaint(
-                    painter: MushafWordMaskPainter(
-                      rectsListenable: _maskNotifier,
-                      color: palette.borderSubtle.withValues(alpha: 0.52),
-                    ),
-                    child: CustomPaint(
-                      painter: MushafDottedUnderlinePainter(
-                        segmentsListenable: _underlineNotifier,
-                      ),
-                      child: Text.rich(
-                        TextSpan(children: built.spans),
-                        key: _textKey,
-                        locale: const Locale('ar'),
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontFamily: _pageData.pageFont,
-                          package: 'qcf_quran',
-                          fontSize: isPortrait
-                              ? baseFontSize
-                              : (widget.pageNumber == 1 ||
-                                      widget.pageNumber == 2)
-                                  ? 20 * widget.sp
-                                  : baseFontSize - (17 * widget.sp),
-                          color: widget.theme.verseTextColor,
-                          height: isPortrait
-                              ? (widget.pageNumber == 1 ||
-                                      widget.pageNumber == 2)
-                                  ? 2.2 * widget.h
-                                  : widget.theme.verseHeight * widget.h
-                              : 4 * widget.h,
-                          letterSpacing: widget.theme.letterSpacing,
-                          wordSpacing: widget.theme.wordSpacing,
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: pageContent,
                 ),
               ),
             ),

@@ -1,6 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
+final Map<int, String> _qcfVerseCache = {};
+final Map<int, String> _uthmaniVerseCache = {};
+
+int _ayahLookupKey(int surah, int verse) => surah * 1000 + verse;
+
+/// Cached wrapper around `qcf_quran`'s public [getVerseQCF].
+String getVerseQCFFast(int surah, int verse, {bool verseEndSymbol = true}) {
+  final key = _ayahLookupKey(surah, verse);
+  final qcfData = _qcfVerseCache.putIfAbsent(
+    key,
+    () => getVerseQCF(surah, verse, verseEndSymbol: true),
+  );
+  if (verseEndSymbol) return qcfData;
+  final endsWithNewline = qcfData.endsWith('\n');
+  return qcfData.substring(0, qcfData.length - (endsWithNewline ? 2 : 1));
+}
+
+/// Cached wrapper around `qcf_quran`'s public [getVerse] (without verse-end symbol).
+String getVerseFast(int surah, int verse) {
+  return _uthmaniVerseCache.putIfAbsent(
+    _ayahLookupKey(surah, verse),
+    () => getVerse(surah, verse, verseEndSymbol: false),
+  );
+}
+
 /// 0-based inclusive word index range `[start, end]` within an ayah.
 @immutable
 class WordIndexRange {
@@ -19,7 +44,7 @@ String qcfPageFont(int pageNumber) =>
 /// Extracts individual QCF glyph strings for ([surah], [verse]), skipping
 /// line-break runes (`\n`).
 List<String> extractQcfGlyphs(int surah, int verse) {
-  final qcfText = getVerseQCF(surah, verse, verseEndSymbol: false);
+  final qcfText = getVerseQCFFast(surah, verse, verseEndSymbol: false);
   return <String>[
     for (final rune in qcfText.runes)
       if (rune != 0x0A) String.fromCharCode(rune),
@@ -77,7 +102,7 @@ List<WordIndexRange> mapUthmaniWordRangesToQcfGlyphRanges({
 }) {
   if (wordRanges.isEmpty || glyphCount <= 0) return const [];
 
-  final words = getVerse(surah, verse, verseEndSymbol: false)
+  final words = getVerseFast(surah, verse)
       .split(' ')
       .where((w) => w.isNotEmpty)
       .toList();
