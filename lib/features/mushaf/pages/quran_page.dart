@@ -68,6 +68,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   late final PageController _pageController;
   late final MushafObservationController _controller;
   late final BookmarkRepository _bookmarkRepository;
+  bool _hasActiveSelection = false;
   final ValueNotifier<Set<int>> _bookmarkedPagesNotifier =
       ValueNotifier(const {});
   AppThemeController? _themeController;
@@ -570,9 +571,15 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                       child: PageView.builder(
                         controller: _pageController,
                         allowImplicitScrolling: true,
+                        physics: _hasActiveSelection
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
                         itemCount: totalPagesCount,
                         onPageChanged: (index) {
                           final page = index + 1;
+                          if (_hasActiveSelection) {
+                            setState(() => _hasActiveSelection = false);
+                          }
                           _currentPageNotifier.value = page;
                           _pendingSettledPage = page;
                           if (!_isPageScrolling) {
@@ -619,6 +626,12 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                                   verse: target.verse,
                                   initialTabIndex: 2,
                                 ),
+                            onSelectionActiveChanged: (active) {
+                              if (_hasActiveSelection == active || !mounted) {
+                                return;
+                              }
+                              setState(() => _hasActiveSelection = active);
+                            },
                           ),
                         );
                       },

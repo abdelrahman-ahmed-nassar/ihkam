@@ -17,12 +17,13 @@ import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
 import 'ayah_detail_sheet.dart';
 import 'mushaf_painters.dart';
+import 'mushaf_selection_overlay.dart';
 
 export 'mushaf_painters.dart';
 
 /// Renders a single Mushaf page with per-word QCF spans, supporting
-/// long-press-and-drag word range selection and tapping an ayah number to open
-/// its detail sheet.
+/// tap-to-select word range handles with a floating callout menu and tapping
+/// an ayah number to open its detail sheet.
 class MushafPage extends StatefulWidget {
   final int pageNumber;
   final QcfThemeData theme;
@@ -59,6 +60,7 @@ class MushafPage extends StatefulWidget {
   )? onFindOverlappingObservation;
   final ValueChanged<({int pageNumber, int surah, int verse})>?
       onSelectAyahTarget;
+  final ValueChanged<bool>? onSelectionActiveChanged;
 
   const MushafPage({
     super.key,
@@ -79,6 +81,7 @@ class MushafPage extends StatefulWidget {
     this.onSetMastered,
     this.onFindOverlappingObservation,
     this.onSelectAyahTarget,
+    this.onSelectionActiveChanged,
   });
 
   @override
@@ -93,6 +96,9 @@ class _MushafPageState extends State<MushafPage> {
   List<WordSpanEntry> _wordEntries = const [];
   List<WordSpanEntry> _verseEndEntries = const [];
   WordSelectionRange? _selection;
+  ({Rect startRect, Rect endRect, Rect unionBounds})? _selectionLayout;
+  WordPosition? _dragAnchor;
+  bool _isDraggingHandle = false;
   late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
   final ValueNotifier<List<MushafUnderlineSegment>> _underlineNotifier =
       ValueNotifier(const []);
@@ -122,6 +128,12 @@ class _MushafPageState extends State<MushafPage> {
 
   @override
   void dispose() {
+    if (_selection != null) {
+      final notify = widget.onSelectionActiveChanged;
+      if (notify != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => notify(false));
+      }
+    }
     _verticalScrollController.dispose();
     _observationsNotifier.dispose();
     _underlineNotifier.dispose();
@@ -174,6 +186,9 @@ class _MushafPageState extends State<MushafPage> {
       }
     } else if (layoutChanged) {
       _hitTester.invalidate();
+      if (_selection != null) {
+        _updateSelection(null);
+      }
     }
 
     if (pageChanged ||
@@ -362,76 +377,142 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   void _updateSelection(WordSelectionRange? next) {
+    final wasActive = _selection != null;
     _selection = next;
     if (next == null) {
+      _dragAnchor = null;
+      _isDraggingHandle = false;
       if (_selectionRectsNotifier.value.isNotEmpty) {
         _selectionRectsNotifier.value = const [];
       }
+      if (_selectionLayout != null) {
+        setState(() => _selectionLayout = null);
+      }
+      if (wasActive) {
+        widget.onSelectionActiveChanged?.call(false);
+      }
       return;
     }
+
     final boxes = _hitTester.getWordBoxes(
       textKey: _textKey,
       entries: _wordEntries,
     );
-    if (boxes.isEmpty) {
+    final selectedBoxes = <WordHitBox>[
+      for (final box in boxes)
+        if (next.contains(box.position)) box,
+    ];
+    if (selectedBoxes.isEmpty) {
+      _selection = null;
+      _dragAnchor = null;
+      _isDraggingHandle = false;
       _selectionRectsNotifier.value = const [];
+      if (_selectionLayout != null) {
+        setState(() => _selectionLayout = null);
+      }
+      if (wasActive) {
+        widget.onSelectionActiveChanged?.call(false);
+      }
       return;
     }
-    _selectionRectsNotifier.value = [
-      for (final box in boxes)
-        if (next.contains(box.position)) box.rect,
-    ];
-  }
 
-  WordPosition? _wordAtGlobalPosition(Offset globalPos) {
-    return _hitTester.hitTest(
-      textKey: _textKey,
-      entries: _wordEntries,
-      globalPosition: globalPos,
-    );
-  }
-
-  void _onLongPressStart(LongPressStartDetails details) {
-    final word = _wordAtGlobalPosition(details.globalPosition);
-    if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
-    HapticFeedback.selectionClick();
-    _updateSelection(WordSelectionRange.single(word));
-  }
-
-  void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
-    final sel = _selection;
-    if (sel == null) return;
-    final word = _wordAtGlobalPosition(details.globalPosition);
-    if (word != null &&
-        word != sel.focus &&
-        _isAyahRevealed(word.surah, word.verse)) {
-      _updateSelection(sel.extendTo(word));
+    final rects = <Rect>[for (final b in selectedBoxes) b.rect];
+    var union = rects.first;
+    for (var i = 1; i < rects.length; i++) {
+      union = union.expandToInclude(rects[i]);
+    }
+    _selectionRectsNotifier.value = rects;
+    setState(() {
+      _selectionLayout = (
+        startRect: rects.first,
+        endRect: rects.last,
+        unionBounds: union,
+      );
+    });
+    if (!wasActive) {
+      widget.onSelectionActiveChanged?.call(true);
     }
   }
 
-  Future<void> _onLongPressEnd(LongPressEndDetails details) async {
-    final sel = _selection;
-    if (sel == null) return;
-
+  MemorizationObservation? _findOverlappingForSelection(
+    WordSelectionRange sel,
+  ) {
+    if (widget.onIncrementRepeat == null) return null;
     final ordered = sel.start <= sel.end
         ? (sel.start, sel.end)
         : (sel.end, sel.start);
-    MemorizationObservation? overlapping;
-    if (widget.onIncrementRepeat != null) {
-      if (widget.onFindOverlappingObservation != null) {
-        overlapping = widget.onFindOverlappingObservation!(
-          ordered.$1,
-          ordered.$2,
-        );
-      } else {
-        for (final obs in widget.observations) {
-          if (obs.start <= ordered.$2 && obs.end >= ordered.$1) {
-            overlapping = obs;
-            break;
-          }
-        }
+    if (widget.onFindOverlappingObservation != null) {
+      return widget.onFindOverlappingObservation!(ordered.$1, ordered.$2);
+    }
+    for (final obs in widget.observations) {
+      if (obs.start <= ordered.$2 && obs.end >= ordered.$1) {
+        return obs;
       }
     }
+    return null;
+  }
+
+  void _onHandleDragStart(bool isStartHandle) {
+    final sel = _selection;
+    if (sel == null) return;
+    HapticFeedback.selectionClick();
+    _dragAnchor = isStartHandle ? sel.end : sel.start;
+    setState(() => _isDraggingHandle = true);
+  }
+
+  void _onHandleDragUpdate(Offset globalPosition) {
+    final anchor = _dragAnchor;
+    if (anchor == null) return;
+    final word = _hitTester.hitTest(
+      textKey: _textKey,
+      entries: _wordEntries,
+      globalPosition: globalPosition,
+    );
+    if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
+    final next = WordSelectionRange(anchor: anchor, focus: word);
+    if (_selection != null &&
+        next.start == _selection!.start &&
+        next.end == _selection!.end) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    _updateSelection(next);
+  }
+
+  void _onHandleDragEnd() {
+    _dragAnchor = null;
+    if (_isDraggingHandle) {
+      setState(() => _isDraggingHandle = false);
+    }
+  }
+
+  Future<void> _recordSelectionType(ObservationType type) async {
+    final sel = _selection;
+    if (sel == null) return;
+    _updateSelection(null);
+
+    final created = await widget.onCreateObservation(
+      sel.start,
+      sel.end,
+      type,
+      null,
+    );
+    if (type == ObservationType.mutashabihat && mounted) {
+      await _offerGroupLinkForCreated(created, sel.start, sel.end);
+    }
+  }
+
+  Future<void> _repeatOverlappingSelection(
+    MemorizationObservation overlapping,
+  ) async {
+    _updateSelection(null);
+    await widget.onIncrementRepeat?.call(overlapping);
+  }
+
+  Future<void> _openNotePickerForSelection() async {
+    final sel = _selection;
+    if (sel == null) return;
+    final overlapping = _findOverlappingForSelection(sel);
 
     final result = await showObservationPickerSheet(
       context: context,
@@ -564,35 +645,45 @@ class _MushafPageState extends State<MushafPage> {
     );
   }
 
-  void _onLongPressCancel() {
+  Future<void> _onTapUp(TapUpDetails details) async {
     if (_selection != null) {
       _updateSelection(null);
+      return;
     }
-  }
 
-  Future<void> _onTapUp(TapUpDetails details) async {
-    if (_selection != null) return;
     final ayah = _hitTester.hitTestAyah(
       textKey: _textKey,
       verseEndEntries: _verseEndEntries,
       globalPosition: details.globalPosition,
     );
-    if (ayah == null || !_isAyahRevealed(ayah.surah, ayah.verse)) return;
-
-    final target = await showAyahDetailSheet(
-      context: context,
-      pageNumber: widget.pageNumber,
-      surah: ayah.surah,
-      verse: ayah.verse,
-      observationsListenable: _observationsNotifier,
-      onUpdateObservation: widget.onUpdateObservation,
-      onDeleteObservation: widget.onDeleteObservation,
-      onIncrementRepeat: widget.onIncrementRepeat,
-      onSetMastered: widget.onSetMastered,
-    );
-    if (target != null) {
-      widget.onSelectAyahTarget?.call(target);
+    if (ayah != null) {
+      if (!_isAyahRevealed(ayah.surah, ayah.verse)) return;
+      final target = await showAyahDetailSheet(
+        context: context,
+        pageNumber: widget.pageNumber,
+        surah: ayah.surah,
+        verse: ayah.verse,
+        observationsListenable: _observationsNotifier,
+        onUpdateObservation: widget.onUpdateObservation,
+        onDeleteObservation: widget.onDeleteObservation,
+        onIncrementRepeat: widget.onIncrementRepeat,
+        onSetMastered: widget.onSetMastered,
+      );
+      if (target != null) {
+        widget.onSelectAyahTarget?.call(target);
+      }
+      return;
     }
+
+    final word = _hitTester.hitTestWordExact(
+      textKey: _textKey,
+      entries: _wordEntries,
+      globalPosition: details.globalPosition,
+    );
+    if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
+
+    HapticFeedback.selectionClick();
+    _updateSelection(WordSelectionRange.single(word));
   }
 
   @override
@@ -666,33 +757,61 @@ class _MushafPageState extends State<MushafPage> {
       );
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTapUp: _onTapUp,
-      onLongPressStart: _onLongPressStart,
-      onLongPressMoveUpdate: _onLongPressMoveUpdate,
-      onLongPressEnd: _onLongPressEnd,
-      onLongPressCancel: _onLongPressCancel,
-      child: Scrollbar(
+    final selectionLayout = _selectionLayout;
+    final activeSelection = _selection;
+    final overlapping = activeSelection != null && !_isDraggingHandle
+        ? _findOverlappingForSelection(activeSelection)
+        : null;
+
+    return Scrollbar(
+      controller: _verticalScrollController,
+      child: SingleChildScrollView(
         controller: _verticalScrollController,
-        child: SingleChildScrollView(
-          controller: _verticalScrollController,
-          primary: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: screenSize.height),
-            child: SizedBox(
-              width: double.infinity,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: MushafSelectionPainter(
-                    rectsListenable: _selectionRectsNotifier,
-                    color: palette.selectionTint,
+        primary: false,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapUp: _onTapUp,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: screenSize.height),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: MushafSelectionPainter(
+                        rectsListenable: _selectionRectsNotifier,
+                        color: palette.selectionTint,
+                      ),
+                      child: pageContent,
+                    ),
                   ),
-                  child: pageContent,
                 ),
               ),
             ),
-          ),
+            if (activeSelection != null && selectionLayout != null)
+              Positioned.fill(
+                child: MushafSelectionOverlay(
+                  startRect: selectionLayout.startRect,
+                  endRect: selectionLayout.endRect,
+                  unionBounds: selectionLayout.unionBounds,
+                  pageWidth: screenSize.width,
+                  viewportHeight: screenSize.height,
+                  scrollController: _verticalScrollController,
+                  isDraggingHandle: _isDraggingHandle,
+                  overlappingObservation: overlapping,
+                  onHandleDragStart: _onHandleDragStart,
+                  onHandleDragUpdate: _onHandleDragUpdate,
+                  onHandleDragEnd: _onHandleDragEnd,
+                  onSelectType: _recordSelectionType,
+                  onRepeatExisting: overlapping != null
+                      ? () => _repeatOverlappingSelection(overlapping)
+                      : () {},
+                  onOpenNoteSheet: _openNotePickerForSelection,
+                ),
+              ),
+          ],
         ),
       ),
     );

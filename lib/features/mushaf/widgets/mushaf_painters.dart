@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 /// Merged horizontal underline segment painted beneath one or more adjacent words.
 typedef MushafUnderlineSegment = ({Rect rect, Color color, double dotRadius});
 
-/// Paints background highlight rectangles for active long-press word drag
-/// selection without rebuilding the QCF [TextSpan] tree on every pointer move.
+/// Paints background highlight rectangles for active word range selection
+/// without rebuilding the QCF [TextSpan] tree on every handle move.
 class MushafSelectionPainter extends CustomPainter {
   final ValueListenable<List<Rect>> rectsListenable;
   final Color color;

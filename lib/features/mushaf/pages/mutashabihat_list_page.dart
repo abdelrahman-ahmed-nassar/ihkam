@@ -227,7 +227,7 @@ class _MutashabihatListPageState extends State<MutashabihatListPage> {
                     child: filtered.isEmpty
                         ? AppEmptyState(
                             message: emptyPersonal
-                                ? 'لا توجد مواضع متشابهات مسجلة بعد.\nاضغط مطولاً على الكلمات في المصحف لتسجيل موضع «متشابهات».'
+                                ? 'لا توجد مواضع متشابهات مسجلة بعد.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل موضع «متشابهات».'
                                 : 'لا توجد متشابهات مطابقة.',
                           )
                         : ListView.separated(

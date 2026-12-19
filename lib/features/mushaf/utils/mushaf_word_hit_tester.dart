@@ -100,6 +100,30 @@ class MushafWordHitTester {
     return nearest;
   }
 
+  /// Returns the [WordPosition] directly under [globalPosition] (within a tiny
+  /// touch cushion around rendered word glyphs), or `null` if the tap landed
+  /// on margins, headers, basmala, or empty space.
+  WordPosition? hitTestWordExact({
+    required GlobalKey textKey,
+    required List<WordSpanEntry> entries,
+    required Offset globalPosition,
+  }) {
+    final paragraph = _findRenderParagraph(textKey.currentContext);
+    if (paragraph == null || entries.isEmpty) return null;
+
+    final localPos = paragraph.globalToLocal(globalPosition);
+    if (!paragraph.paintBounds.contains(localPos)) {
+      return null;
+    }
+
+    for (final box in _ensureBoxes(paragraph, entries)) {
+      if (box.rect.inflate(2.0).contains(localPos)) {
+        return box.position;
+      }
+    }
+    return null;
+  }
+
   /// Returns the `(surah, verse)` directly under [globalPosition] when the
   /// tap lands on a verse-end ayah number marker, or `null` if the tap landed
   /// on ayah words, margins, headers, basmala, or empty space.

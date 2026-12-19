@@ -111,7 +111,7 @@ class ObservationsListTab extends StatelessWidget {
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       observations.isEmpty
-                          ? 'لا توجد مواضع محفوظة بعد.\nاضغط مطولاً واسحب على الكلمات لتسجيل خطأ أو ملاحظة.'
+                          ? 'لا توجد مواضع محفوظة بعد.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل خطأ أو ملاحظة.'
                           : 'لا توجد نتائج مطابقة للتصفية الحالية.',
                       textAlign: TextAlign.center,
                       style: TextStyle(

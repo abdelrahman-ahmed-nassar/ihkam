@@ -254,7 +254,7 @@ class _AyahObservationsTab extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط مطولاً واسحب على الكلمات لتسجيل موضع.',
+                'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل موضع.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.of(context).mutedInk,

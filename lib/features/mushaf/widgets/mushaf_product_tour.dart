@@ -95,7 +95,7 @@ class MushafProductTour {
           icon: Icons.gesture_rounded,
           title: 'تسجيل موضع إحكام',
           description:
-              'اضغط مطولاً واسحب على الكلمات لتحديد موضع إحكام وتسجيل ملاحظتك لمتابعتها في المراجعة.',
+              'اضغط على أي كلمة لتحديدها وسحب المقابض، ثم اختر نوع الموضع من الشريط العائم مباشرة.',
           highlightCenterRegion: true,
           highlightRadius: 16,
         ),
