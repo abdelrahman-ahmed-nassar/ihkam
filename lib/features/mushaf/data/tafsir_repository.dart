@@ -146,7 +146,8 @@ typedef TafsirHttpGet = Future<String> Function(Uri uri);
 /// Repository that fetches Arabic tafsir on demand over the internet without
 /// storing tafsir text locally.
 class TafsirRepository {
-  static const String _selectedSourcePrefsKey = 'selected_tafsir_source_id';
+  static const String _selectedSourcePrefsKey =
+      AccountPreferences.selectedTafsirSourceKey;
   static const Duration _requestTimeout = Duration(seconds: 10);
 
   final TafsirHttpGet? _customHttpGet;

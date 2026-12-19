@@ -36,10 +36,13 @@ class _AccountFormSheet extends StatefulWidget {
 }
 
 class _AccountFormSheetState extends State<_AccountFormSheet> {
+  static const int _maxNameLength = 40;
+
   late final TextEditingController _nameController;
   late int _selectedColorValue;
   late String _selectedIconKey;
   bool _isSaving = false;
+  String? _errorMessage;
 
   bool get _isEditing => widget.existingAccount != null;
 
@@ -59,22 +62,26 @@ class _AccountFormSheetState extends State<_AccountFormSheet> {
     super.dispose();
   }
 
-  UserAccount get _previewAccount => UserAccount(
-        id: widget.existingAccount?.id ?? 'preview',
-        name: _nameController.text.trim().isEmpty
-            ? 'حساب جديد'
-            : _nameController.text.trim(),
-        colorValue: _selectedColorValue,
-        iconKey: _selectedIconKey,
-        createdAt: DateTime.now(),
-      );
+  UserAccount _previewAccountFor(String rawName) {
+    final trimmed = rawName.trim();
+    return UserAccount(
+      id: widget.existingAccount?.id ?? 'preview',
+      name: trimmed.isEmpty ? 'حساب جديد' : trimmed,
+      colorValue: _selectedColorValue,
+      iconKey: _selectedIconKey,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    );
+  }
 
   Future<void> _submit() async {
     if (_isSaving) return;
     final trimmed = _nameController.text.trim();
     if (trimmed.isEmpty) return;
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
     try {
       if (_isEditing) {
         await widget.controller.updateAccount(
@@ -93,6 +100,12 @@ class _AccountFormSheetState extends State<_AccountFormSheet> {
       }
       if (mounted) {
         Navigator.of(context).pop(true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'تعذر حفظ بيانات الحساب. حاول مرة أخرى.';
+        });
       }
     } finally {
       if (mounted) {
@@ -134,11 +147,20 @@ class _AccountFormSheetState extends State<_AccountFormSheet> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
     try {
       await widget.controller.deleteAccount(existing.id);
       if (mounted) {
         Navigator.of(context).pop(true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'تعذر حذف الحساب. حاول مرة أخرى.';
+        });
       }
     } finally {
       if (mounted) {
@@ -150,191 +172,264 @@ class _AccountFormSheetState extends State<_AccountFormSheet> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final canSave = _nameController.text.trim().isNotEmpty && !_isSaving;
     final canDelete = _isEditing && widget.controller.hasMultipleAccounts;
 
-    return AppSheetShell(
-      includeKeyboardInset: true,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                AccountAvatar(account: _previewAccount, size: 42),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isEditing ? 'تعديل الحساب' : 'حساب جديد',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: palette.ink,
-                        ),
-                      ),
-                      if (!_isEditing)
+    return PopScope(
+      canPop: !_isSaving,
+      child: AppSheetShell(
+        includeKeyboardInset: true,
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _nameController,
+                    builder: (context, value, _) => AccountAvatar(
+                      account: _previewAccountFor(value.text),
+                      size: 42,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          'مصحف مستقل بملاحظاته وعلاماته وموضع قراءته',
+                          _isEditing ? 'تعديل الحساب' : 'حساب جديد',
                           style: TextStyle(
-                            fontSize: 12,
-                            color: palette.mutedInk,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: palette.ink,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                if (canDelete)
-                  IconButton(
-                    tooltip: 'حذف الحساب',
-                    onPressed: _isSaving ? null : _confirmAndDelete,
-                    icon: Icon(Icons.delete_outline, color: palette.danger),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _nameController,
-              autofocus: !_isEditing,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) {
-                if (canSave) _submit();
-              },
-              style: TextStyle(color: palette.ink, fontSize: 15),
-              decoration: InputDecoration(
-                labelText: 'اسم الحساب',
-                hintText: 'مثال: حفظي، مصحف أخي، التدبر',
-                filled: true,
-                fillColor: palette.cardBg,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: palette.borderSubtle),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: palette.borderSubtle),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: palette.accentGreen,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'اللون',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: palette.mutedInk,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final colorVal in AccountAvatarColors.values)
-                  GestureDetector(
-                    onTap: () => setState(() => _selectedColorValue = colorVal),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 120),
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: Color(colorVal),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _selectedColorValue == colorVal
-                              ? palette.ink
-                              : Colors.transparent,
-                          width: 2.2,
-                        ),
-                      ),
-                      child: _selectedColorValue == colorVal
-                          ? const Icon(
-                              Icons.check_rounded,
-                              size: 18,
-                              color: Colors.white,
-                            )
-                          : null,
+                        if (!_isEditing)
+                          Text(
+                            'مصحف مستقل بملاحظاته وعلاماته وموضع قراءته',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: palette.mutedInk,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'الرمز',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: palette.mutedInk,
+                  if (canDelete)
+                    IconButton(
+                      tooltip: 'حذف الحساب',
+                      onPressed: _isSaving ? null : _confirmAndDelete,
+                      icon: Icon(Icons.delete_outline, color: palette.danger),
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final iconOption in AccountAvatarIcon.values)
-                  InkWell(
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.danger.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () =>
-                        setState(() => _selectedIconKey = iconOption.key),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: _selectedIconKey == iconOption.key
-                            ? Color(_selectedColorValue).withValues(alpha: 0.16)
-                            : palette.cardBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _selectedIconKey == iconOption.key
-                              ? Color(_selectedColorValue)
-                              : palette.borderSubtle,
-                          width: _selectedIconKey == iconOption.key ? 1.6 : 1,
-                        ),
-                      ),
-                      child: Icon(
-                        iconOption.icon,
-                        size: 20,
-                        color: _selectedIconKey == iconOption.key
-                            ? Color(_selectedColorValue)
-                            : palette.mutedInk,
-                      ),
+                    border: Border.all(
+                      color: palette.danger.withValues(alpha: 0.35),
                     ),
                   ),
+                  child: Text(
+                    _errorMessage!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.danger,
+                    ),
+                  ),
+                ),
               ],
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: palette.accentGreen,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _nameController,
+                autofocus: !_isEditing,
+                maxLength: _maxNameLength,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (_nameController.text.trim().isNotEmpty && !_isSaving) {
+                    _submit();
+                  }
+                },
+                style: TextStyle(color: palette.ink, fontSize: 15),
+                decoration: InputDecoration(
+                  labelText: 'اسم الحساب',
+                  hintText: 'مثال: حفظي، مصحف أخي، التدبر',
+                  counterText: '',
+                  filled: true,
+                  fillColor: palette.cardBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: palette.borderSubtle),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: palette.borderSubtle),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: palette.accentGreen,
+                      width: 1.5,
+                    ),
+                  ),
                 ),
               ),
-              onPressed: canSave ? _submit : null,
-              child: Text(
-                _isEditing ? 'حفظ التعديلات' : 'إنشاء الحساب',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(height: 16),
+              Text(
+                'اللون',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: palette.mutedInk,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final colorVal in AccountAvatarColors.values)
+                    Semantics(
+                      button: true,
+                      selected: _selectedColorValue == colorVal,
+                      label: AccountAvatarColors.labelFor(colorVal),
+                      child: GestureDetector(
+                        onTap: _isSaving
+                            ? null
+                            : () => setState(
+                                  () => _selectedColorValue = colorVal,
+                                ),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Color(colorVal),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _selectedColorValue == colorVal
+                                  ? palette.ink
+                                  : Colors.transparent,
+                              width: 2.2,
+                            ),
+                          ),
+                          child: _selectedColorValue == colorVal
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'الرمز',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: palette.mutedInk,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final iconOption in AccountAvatarIcon.values)
+                    Tooltip(
+                      message: iconOption.labelAr,
+                      child: Semantics(
+                        button: true,
+                        selected: _selectedIconKey == iconOption.key,
+                        label: iconOption.labelAr,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: _isSaving
+                              ? null
+                              : () => setState(
+                                    () => _selectedIconKey = iconOption.key,
+                                  ),
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: _selectedIconKey == iconOption.key
+                                  ? Color(_selectedColorValue)
+                                      .withValues(alpha: 0.16)
+                                  : palette.cardBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: _selectedIconKey == iconOption.key
+                                    ? Color(_selectedColorValue)
+                                    : palette.borderSubtle,
+                                width: _selectedIconKey == iconOption.key
+                                    ? 1.6
+                                    : 1,
+                              ),
+                            ),
+                            child: Icon(
+                              iconOption.icon,
+                              size: 20,
+                              color: _selectedIconKey == iconOption.key
+                                  ? Color(_selectedColorValue)
+                                  : palette.mutedInk,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _nameController,
+                builder: (context, value, _) {
+                  final canSave = value.text.trim().isNotEmpty && !_isSaving;
+                  return FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: palette.accentGreen,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: canSave ? _submit : null,
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            _isEditing ? 'حفظ التعديلات' : 'إنشاء الحساب',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

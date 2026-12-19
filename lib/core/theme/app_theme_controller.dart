@@ -7,8 +7,8 @@ import 'app_colors.dart';
 /// Manages the active [AppThemeStyle], Night Mode, and reading screen-awake
 /// preference, persisted in [SharedPreferences].
 class AppThemeController extends ChangeNotifier {
-  static const themeStyleKey = 'app_theme_style';
-  static const nightModeKey = 'app_night_mode';
+  static const themeStyleKey = AccountPreferences.themeStyleKey;
+  static const nightModeKey = AccountPreferences.nightModeKey;
   static const keepScreenOnKey = 'app_keep_screen_on';
 
   AppThemeStyle _style;

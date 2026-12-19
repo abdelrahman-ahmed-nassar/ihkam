@@ -22,9 +22,7 @@ class AppDatabase {
   final String _dbFileName;
   final String? _customPath;
 
-  AppDatabase._({String dbFileName = dbName, String? customPath})
-      : _dbFileName = dbFileName,
-        _customPath = customPath;
+  AppDatabase._({this._dbFileName = dbName, this._customPath});
 
   /// Creates an isolated database instance (e.g. [inMemoryDatabasePath] in tests).
   factory AppDatabase.withPath(String path) =>

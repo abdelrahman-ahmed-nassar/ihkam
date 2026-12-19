@@ -43,6 +43,18 @@ abstract final class AccountAvatarColors {
     0xFFB83280, // Berry
     0xFF4A5568, // Slate
   ];
+
+  static String labelFor(int colorValue) => switch (colorValue) {
+        0xFF5D6D36 => 'أخضر زيتوني',
+        0xFF2E6F95 => 'أزرق',
+        0xFF8B4513 => 'بني',
+        0xFF00796B => 'أزرق مخضر',
+        0xFF7B4B94 => 'بنفسجي',
+        0xFFC05621 => 'برتقالي داكن',
+        0xFFB83280 => 'وردي داكن',
+        0xFF4A5568 => 'رمادي',
+        _ => 'لون الحساب',
+      };
 }
 
 /// A local, passwordless profile ("حساب") with isolated Mushaf data,
@@ -105,11 +117,16 @@ class UserAccount {
         'createdAt': createdAt.toIso8601String(),
       };
 
+  static final RegExp _safeIdPattern = RegExp(r'^[a-zA-Z0-9_-]+$');
+
+  static bool isValidId(String id) =>
+      id.isNotEmpty && _safeIdPattern.hasMatch(id);
+
   static UserAccount? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final id = raw['id'];
     final name = raw['name'];
-    if (id is! String || id.isEmpty || name is! String || name.isEmpty) {
+    if (id is! String || !isValidId(id) || name is! String || name.isEmpty) {
       return null;
     }
     final colorValue = raw['colorValue'];

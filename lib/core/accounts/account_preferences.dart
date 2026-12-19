@@ -5,15 +5,24 @@ import 'user_account.dart';
 /// Namespaces per-account [SharedPreferences] keys while keeping the legacy
 /// `'default'` account unprefixed for seamless upgrades and test compatibility.
 abstract final class AccountPreferences {
+  static const String lastPageKey = 'last_read_page';
+  static const String showMarkersKey = 'show_markers';
+  static const String displayModeKey = 'observation_display_mode';
+  static const String visibleMarkerTypesKey = 'visible_marker_types';
+  static const String showGharibKey = 'show_gharib_highlights';
+  static const String selectedTafsirSourceKey = 'selected_tafsir_source_id';
+  static const String themeStyleKey = 'app_theme_style';
+  static const String nightModeKey = 'app_night_mode';
+
   static const List<String> _legacyDefaultKeys = [
-    'last_read_page',
-    'show_markers',
-    'observation_display_mode',
-    'visible_marker_types',
-    'show_gharib_highlights',
-    'selected_tafsir_source_id',
-    'app_theme_style',
-    'app_night_mode',
+    lastPageKey,
+    showMarkersKey,
+    displayModeKey,
+    visibleMarkerTypesKey,
+    showGharibKey,
+    selectedTafsirSourceKey,
+    themeStyleKey,
+    nightModeKey,
   ];
 
   static String activeAccountId = UserAccount.defaultId;

@@ -153,7 +153,8 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
 
   void _syncWakelock() {
     final keepScreenOn = _themeController?.keepScreenOn ?? true;
-    ReadingWakelock.setEnabled(
+    ReadingWakelock.setEnabledFor(
+      this,
       keepScreenOn && _isRouteCurrent && _isAppResumed,
     );
   }
@@ -180,7 +181,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    ReadingWakelock.setEnabled(false);
+    ReadingWakelock.setEnabledFor(this, false);
     if (_tourOverlayEntry?.mounted ?? false) {
       _tourOverlayEntry?.remove();
     }
@@ -423,7 +424,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   }
 
   Future<void> _openAccounts() async {
-    final accountController = AccountController.maybeOf(context);
+    final accountController = AccountController.read(context);
     if (accountController == null) return;
     await _controller.saveLastPage(_currentPage);
     if (!mounted) return;
@@ -462,37 +463,41 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final accountController = AccountController.maybeOf(context);
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: palette.paperBg,
       drawerEdgeDragWidth: 0,
-      drawer: ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) => MushafSettingsDrawer(
-          displayMode: _controller.displayMode,
-          onChangedDisplayMode: _controller.setDisplayMode,
-          visibleMarkerTypes: _controller.visibleMarkerTypes,
-          onToggleMarkerType: _controller.toggleMarkerType,
-          showGharib: _controller.showGharib,
-          onToggleGharib: _controller.toggleGharib,
-          activeAccount: accountController?.activeAccount,
-          onOpenAccounts: accountController == null ? null : _openAccounts,
-          onOpenSettings: _openSettings,
-          onStartOrOpenSession: _startOrOpenSession,
-          onOpenSessionsHistory: _openSessionsHistory,
-          hasActiveSession: _controller.activeSession != null,
-          activeSessionName: _controller.activeSession?.name,
-          onOpenIndex: () => _openIndex(0),
-          onOpenReviewList: _openObservations,
-          onOpenBookmarks: _openBookmarks,
-          onOpenMutashabihat: _openMutashabihat,
-          onOpenTadabbur: _openTadabbur,
-          onOpenAnalytics: _openAnalytics,
-          onOpenFlashcards: _openFlashcards,
-          onOpenAbout: _openAbout,
-          onStartTour: _startTour,
-        ),
+      drawer: Builder(
+        builder: (drawerContext) {
+          final accountController = AccountController.maybeOf(drawerContext);
+          return ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) => MushafSettingsDrawer(
+              displayMode: _controller.displayMode,
+              onChangedDisplayMode: _controller.setDisplayMode,
+              visibleMarkerTypes: _controller.visibleMarkerTypes,
+              onToggleMarkerType: _controller.toggleMarkerType,
+              showGharib: _controller.showGharib,
+              onToggleGharib: _controller.toggleGharib,
+              activeAccount: accountController?.activeAccount,
+              onOpenAccounts: accountController == null ? null : _openAccounts,
+              onOpenSettings: _openSettings,
+              onStartOrOpenSession: _startOrOpenSession,
+              onOpenSessionsHistory: _openSessionsHistory,
+              hasActiveSession: _controller.activeSession != null,
+              activeSessionName: _controller.activeSession?.name,
+              onOpenIndex: () => _openIndex(0),
+              onOpenReviewList: _openObservations,
+              onOpenBookmarks: _openBookmarks,
+              onOpenMutashabihat: _openMutashabihat,
+              onOpenTadabbur: _openTadabbur,
+              onOpenAnalytics: _openAnalytics,
+              onOpenFlashcards: _openFlashcards,
+              onOpenAbout: _openAbout,
+              onStartTour: _startTour,
+            ),
+          );
+        },
       ),
       body: SafeArea(
         child: Column(

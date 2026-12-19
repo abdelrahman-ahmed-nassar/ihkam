@@ -7,11 +7,11 @@ import '../../memorization/models/observation_type.dart';
 
 /// Persisted display and reading preferences for the Mushaf screen.
 class MushafPreferencesStore {
-  static const lastPageKey = 'last_read_page';
-  static const showMarkersKey = 'show_markers';
-  static const displayModeKey = 'observation_display_mode';
-  static const visibleMarkerTypesKey = 'visible_marker_types';
-  static const showGharibKey = 'show_gharib_highlights';
+  static const lastPageKey = AccountPreferences.lastPageKey;
+  static const showMarkersKey = AccountPreferences.showMarkersKey;
+  static const displayModeKey = AccountPreferences.displayModeKey;
+  static const visibleMarkerTypesKey = AccountPreferences.visibleMarkerTypesKey;
+  static const showGharibKey = AccountPreferences.showGharibKey;
 
   SharedPreferences? _prefs;
 

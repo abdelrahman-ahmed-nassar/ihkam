@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/accounts/account_controller.dart';
 import 'core/accounts/account_preferences.dart';
-import 'core/accounts/user_account.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_controller.dart';
 import 'features/mushaf/pages/quran_page.dart';
@@ -49,6 +48,7 @@ class _IhkamAppState extends State<IhkamApp> {
   late final bool _ownsController;
   late final bool _ownsAccountController;
   late int _lastSwitchVersion;
+  late bool _initializing;
 
   @override
   void initState() {
@@ -57,17 +57,33 @@ class _IhkamAppState extends State<IhkamApp> {
     _themeController = widget.themeController ?? AppThemeController();
     _ownsAccountController = widget.accountController == null;
     _accountController = widget.accountController ?? AccountController();
+    _accountController.onBeforeSwitchNotify = _themeController.reload;
     _lastSwitchVersion = _accountController.switchVersion;
     _accountController.addListener(_onAccountChanged);
+    _initializing = _ownsAccountController;
     if (_ownsAccountController) {
-      _accountController.syncFromPrefs();
+      _bootstrapOwnedControllers();
     }
   }
 
-  void _onAccountChanged() {
-    if (_accountController.switchVersion != _lastSwitchVersion) {
+  Future<void> _bootstrapOwnedControllers() async {
+    await _accountController.syncFromPrefs();
+    if (_ownsController) {
+      await _themeController.reload();
+    }
+    if (!mounted) return;
+    setState(() {
       _lastSwitchVersion = _accountController.switchVersion;
-      _themeController.reload();
+      _initializing = false;
+    });
+  }
+
+  void _onAccountChanged() {
+    if (_initializing) return;
+    if (_accountController.switchVersion != _lastSwitchVersion) {
+      setState(() {
+        _lastSwitchVersion = _accountController.switchVersion;
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _navigatorKey.currentState?.popUntil((route) => route.isFirst);
       });
@@ -77,6 +93,12 @@ class _IhkamAppState extends State<IhkamApp> {
   @override
   void dispose() {
     _accountController.removeListener(_onAccountChanged);
+    if (identical(
+      _accountController.onBeforeSwitchNotify,
+      _themeController.reload,
+    )) {
+      _accountController.onBeforeSwitchNotify = null;
+    }
     if (_ownsController) {
       _themeController.dispose();
     }
@@ -117,9 +139,17 @@ class _IhkamAppState extends State<IhkamApp> {
                         child: child ?? const SizedBox.shrink(),
                       );
                     },
-                    home: _AccountMushafRoot(
-                      initialPageNumber: widget.initialPageNumber,
-                    ),
+                    home: _initializing
+                        ? ColoredBox(color: _themeController.palette.paperBg)
+                        : _AccountMushafRoot(
+                            activeAccountId: _accountController.activeAccountId,
+                            switchVersion: _lastSwitchVersion,
+                            initialPageNumber: _lastSwitchVersion == 0
+                                ? widget.initialPageNumber
+                                : QuranPage.clampPage(
+                                    _accountController.pendingInitialPage,
+                                  ),
+                          ),
                   ),
                 );
               },
@@ -132,22 +162,21 @@ class _IhkamAppState extends State<IhkamApp> {
 }
 
 class _AccountMushafRoot extends StatelessWidget {
+  final String activeAccountId;
+  final int switchVersion;
   final int initialPageNumber;
 
-  const _AccountMushafRoot({required this.initialPageNumber});
+  const _AccountMushafRoot({
+    required this.activeAccountId,
+    required this.switchVersion,
+    required this.initialPageNumber,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final accountController = AccountController.maybeOf(context);
-    final switchVersion = accountController?.switchVersion ?? 0;
-    final activeId =
-        accountController?.activeAccountId ?? UserAccount.defaultId;
-    final targetPage = switchVersion == 0
-        ? initialPageNumber
-        : QuranPage.clampPage(accountController?.pendingInitialPage);
     return QuranPage(
-      key: ValueKey('quran_${activeId}_$switchVersion'),
-      initialPageNumber: targetPage,
+      key: ValueKey('quran_${activeAccountId}_$switchVersion'),
+      initialPageNumber: initialPageNumber,
     );
   }
 }
