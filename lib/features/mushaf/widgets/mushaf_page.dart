@@ -893,7 +893,10 @@ class MushafPageState extends State<MushafPage> {
                     child: CustomPaint(
                       painter: MushafSelectionPainter(
                         rectsListenable: _selectionRectsNotifier,
-                        color: palette.selectionTint,
+                        color: Color.alphaBlend(
+                          palette.selectionTint,
+                          palette.paperBg,
+                        ),
                       ),
                       child: pageContent,
                     ),
