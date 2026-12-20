@@ -116,8 +116,8 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
     final currentPage = getPageNumber(widget.surah, widget.verse);
     final personalOffset = _personalGroups.length;
     final hasSimilar = _similarAyahs.isNotEmpty;
-    final totalSections =
-        personalOffset + _phrases.length + (hasSimilar ? 1 : 0);
+    final phrasesOffset = personalOffset + (hasSimilar ? 1 : 0);
+    final totalSections = phrasesOffset + _phrases.length;
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
@@ -132,10 +132,10 @@ class _AyahMutashabihatTabState extends State<AyahMutashabihatTab> {
             _personalGroups[index],
           );
         }
-        final phraseIndex = index - personalOffset;
-        if (phraseIndex == _phrases.length) {
+        if (hasSimilar && index == personalOffset) {
           return _buildSimilarAyahsSection(context, palette, highlightColor);
         }
+        final phraseIndex = index - phrasesOffset;
         final phrase = _phrases[phraseIndex];
         final ayahCountLabel = convertToArabicNumber('${phrase.ayahCount}');
         final surahCountLabel = convertToArabicNumber('${phrase.surahCount}');
