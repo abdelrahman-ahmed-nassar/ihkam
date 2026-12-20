@@ -6,6 +6,7 @@ import 'package:qcf_quran/qcf_quran.dart';
 import '../../../../core/quran/quran_metadata.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/arabic_search.dart';
+import 'index_auto_scroll.dart';
 
 class RubIndexTab extends StatefulWidget {
   final String query;
@@ -24,6 +25,8 @@ class RubIndexTab extends StatefulWidget {
 }
 
 class _RubIndexTabState extends State<RubIndexTab> {
+  final IndexAutoScrollHelper _autoScroll = IndexAutoScrollHelper();
+
   static final List<_RubDisplayItem> _allItems = rubMetadata
       .map(
         (rub) => _RubDisplayItem(
@@ -34,6 +37,60 @@ class _RubIndexTabState extends State<RubIndexTab> {
         ),
       )
       .toList(growable: false);
+
+  @override
+  void dispose() {
+    _autoScroll.dispose();
+    super.dispose();
+  }
+
+  double _computeInitialOffset(
+    BuildContext context, {
+    required List<int> juzIds,
+    required Map<int, List<_RubDisplayItem>> groups,
+    required double viewportHeight,
+  }) {
+    final headerHeight =
+        16.0 +
+        measureIndexTextHeight(
+          context,
+          sampleText: 'الجزء ٣٠',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        );
+    final openingHeight = measureIndexTextHeight(
+      context,
+      sampleText: 'بِسْمِ اللَّهِ',
+      fontSize: 17,
+      height: 1.4,
+    );
+    final subtitleHeight = measureIndexTextHeight(
+      context,
+      sampleText: 'البقرة: ١ - الصفحة ٢',
+      fontSize: 13,
+    );
+    final rowHeight = 24.0 + openingHeight + 2.0 + subtitleHeight;
+
+    var offset = 4.0;
+    for (var g = 0; g < juzIds.length; g++) {
+      final items = groups[juzIds[g]]!;
+      final activeInGroup = items.indexWhere(
+        (item) => item.meta.id == widget.currentRub,
+      );
+      if (activeInGroup != -1) {
+        if (g == 0 && activeInGroup == 0) return 0.0;
+        offset += 1.0 + headerHeight + activeInGroup * (rowHeight + 1.0);
+        return offset - (viewportHeight - rowHeight) * 0.3;
+      }
+      final groupHeight =
+          2.0 +
+          headerHeight +
+          items.length * rowHeight +
+          math.max(0, items.length - 1) * 1.0;
+      offset += groupHeight + 12.0;
+    }
+    return 0.0;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,51 +119,70 @@ class _RubIndexTabState extends State<RubIndexTab> {
     }
     final juzIds = groups.keys.toList(growable: false);
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      itemCount: juzIds.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, groupIndex) {
-        final juzId = juzIds[groupIndex];
-        final items = groups[juzId]!;
-        return Container(
-          decoration: BoxDecoration(
-            color: palette.cardBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.borderSubtle),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final controller = _autoScroll.controllerFor(
+          shouldAutoScroll:
+              normalizedQuery.isEmpty && widget.currentRub > 1,
+          computeInitialOffset: () => _computeInitialOffset(
+            context,
+            juzIds: juzIds,
+            groups: groups,
+            viewportHeight: constraints.maxHeight,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text(
-                  'الجزء ${convertToArabicNumber('$juzId')}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
-                  ),
-                ),
+        );
+
+        return ListView.separated(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          itemCount: juzIds.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, groupIndex) {
+            final juzId = juzIds[groupIndex];
+            final items = groups[juzId]!;
+            return Container(
+              decoration: BoxDecoration(
+                color: palette.cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: palette.borderSubtle),
               ),
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: 16,
-                    endIndent: 16,
-                    color: palette.borderSubtle,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Text(
+                      'الجزء ${convertToArabicNumber('$juzId')}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: palette.ink,
+                      ),
+                    ),
                   ),
-                _RubRowTile(
-                  item: items[i],
-                  isActive: items[i].meta.id == widget.currentRub,
-                  onTap: () => widget.onSelectPage(items[i].meta.startPage),
-                ),
-              ],
-            ],
-          ),
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 16,
+                        endIndent: 16,
+                        color: palette.borderSubtle,
+                      ),
+                    _RubRowTile(
+                      key: items[i].meta.id == widget.currentRub
+                          ? _autoScroll.activeKey
+                          : null,
+                      item: items[i],
+                      isActive: items[i].meta.id == widget.currentRub,
+                      onTap: () => widget.onSelectPage(items[i].meta.startPage),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -133,6 +209,7 @@ class _RubRowTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _RubRowTile({
+    super.key,
     required this.item,
     required this.isActive,
     required this.onTap,
