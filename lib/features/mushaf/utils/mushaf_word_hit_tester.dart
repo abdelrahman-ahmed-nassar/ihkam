@@ -65,6 +65,30 @@ class MushafWordHitTester {
     return _ensureBoxes(paragraph, entries);
   }
 
+  /// Returns cached rendered [WordHitBox] bounds for verse-end markers in
+  /// paragraph-local coordinates.
+  List<WordHitBox> getVerseEndBoxes({
+    required GlobalKey textKey,
+    required List<WordSpanEntry> entries,
+  }) {
+    final paragraph = _findRenderParagraph(textKey.currentContext);
+    if (paragraph == null || entries.isEmpty) return const [];
+    return _ensureVerseEndBoxes(paragraph, entries);
+  }
+
+  /// Converts a paragraph-local [localRect] into global screen coordinates.
+  Rect? localRectToGlobal({
+    required GlobalKey textKey,
+    required Rect localRect,
+  }) {
+    final paragraph = _findRenderParagraph(textKey.currentContext);
+    if (paragraph == null || !paragraph.attached) return null;
+    return Rect.fromPoints(
+      paragraph.localToGlobal(localRect.topLeft),
+      paragraph.localToGlobal(localRect.bottomRight),
+    );
+  }
+
   /// Returns the [WordPosition] under [globalPosition], or `null` if the
   /// pointer is outside the paragraph bounds or no word entries exist.
   WordPosition? hitTest({

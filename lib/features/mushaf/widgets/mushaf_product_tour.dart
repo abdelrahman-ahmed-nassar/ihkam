@@ -19,6 +19,10 @@ class TourStep {
   /// (such as the Mushaf page body) instead of the entire widget bounds.
   final bool highlightCenterRegion;
 
+  /// Optional callback returning an exact global screen [Rect] to spotlight
+  /// (falling back to [targetKey] bounds when `null` is returned).
+  final Rect? Function()? spotlightRectResolver;
+
   const TourStep({
     required this.targetKey,
     required this.title,
@@ -27,6 +31,7 @@ class TourStep {
     this.highlightPadding = const EdgeInsets.all(6),
     this.highlightRadius = 10,
     this.highlightCenterRegion = false,
+    this.spotlightRectResolver,
   });
 }
 
@@ -51,6 +56,8 @@ class MushafProductTour {
     required GlobalKey menuKey,
     required GlobalKey bookmarkKey,
     required GlobalKey mushafBodyKey,
+    Rect? Function()? ayahNumberRectResolver,
+    Rect? Function()? wordPhraseRectResolver,
   }) =>
       [
         TourStep(
@@ -86,9 +93,10 @@ class MushafProductTour {
           icon: Icons.touch_app_outlined,
           title: 'التفاعل مع الآية',
           description:
-              'اضغط على رقم الآية لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
+              'اضغط على رقم الآية (۝) لعرض التفسير، المتشابهات، التدبر، ومواضع الإحكام المرتبطة بها.',
           highlightCenterRegion: true,
-          highlightRadius: 16,
+          highlightRadius: 999,
+          spotlightRectResolver: ayahNumberRectResolver,
         ),
         TourStep(
           targetKey: mushafBodyKey,
@@ -97,7 +105,8 @@ class MushafProductTour {
           description:
               'اضغط على أي كلمة لتحديدها وسحب المقابض، ثم اختر نوع الموضع من الشريط العائم مباشرة.',
           highlightCenterRegion: true,
-          highlightRadius: 16,
+          highlightRadius: 12,
+          spotlightRectResolver: wordPhraseRectResolver,
         ),
       ];
 
@@ -189,6 +198,11 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
   }
 
   Rect? _resolveSpotlightRect(TourStep step, Size screenSize) {
+    final resolved = step.spotlightRectResolver?.call();
+    if (resolved != null && !resolved.isEmpty) {
+      return resolved.intersect(Offset.zero & screenSize);
+    }
+
     final targetContext = step.targetKey.currentContext;
     if (targetContext == null) return null;
     final renderBox = targetContext.findRenderObject() as RenderBox?;

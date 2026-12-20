@@ -63,6 +63,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   final GlobalKey _tourMenuKey = GlobalKey();
   final GlobalKey _tourBookmarkKey = GlobalKey();
   final GlobalKey _tourMushafBodyKey = GlobalKey();
+  final Map<int, GlobalKey<MushafPageState>> _pageKeys = {};
   OverlayEntry? _tourOverlayEntry;
   late final ValueNotifier<int> _currentPageNotifier;
   late final PageController _pageController;
@@ -409,6 +410,10 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
         menuKey: _tourMenuKey,
         bookmarkKey: _tourBookmarkKey,
         mushafBodyKey: _tourMushafBodyKey,
+        ayahNumberRectResolver: () =>
+            _pageKeys[_currentPage]?.currentState?.findTourAyahNumberGlobalRect(),
+        wordPhraseRectResolver: () =>
+            _pageKeys[_currentPage]?.currentState?.findTourWordPhraseGlobalRect(),
       ),
     );
   }
@@ -588,9 +593,14 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                         },
                       itemBuilder: (context, index) {
                         final page = index + 1;
+                        final pageKey = _pageKeys.putIfAbsent(
+                          page,
+                          GlobalKey<MushafPageState>.new,
+                        );
                         return ListenableBuilder(
                           listenable: _controller.pageListenable(page),
                           builder: (context, _) => MushafPage(
+                            key: pageKey,
                             pageNumber: page,
                             sp: 1.sp,
                             h: 1.h,

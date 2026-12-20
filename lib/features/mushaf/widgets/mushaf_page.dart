@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -85,10 +87,12 @@ class MushafPage extends StatefulWidget {
   });
 
   @override
-  State<MushafPage> createState() => _MushafPageState();
+  State<MushafPage> createState() => MushafPageState();
 }
 
-class _MushafPageState extends State<MushafPage> {
+/// State for [MushafPage], also exposing live word/ayah-number screen bounds
+/// for the interactive product tour.
+class MushafPageState extends State<MushafPage> {
   final GlobalKey _textKey = GlobalKey();
   final ScrollController _verticalScrollController = ScrollController();
   final MushafWordHitTester _hitTester = MushafWordHitTester();
@@ -374,6 +378,113 @@ class _MushafPageState extends State<MushafPage> {
       }
     }
     return matchedObs != null ? _styleForObservation(matchedObs) : null;
+  }
+
+  /// Returns a tight square global [Rect] centered on a visible ayah number
+  /// ornament on this page (preferring one near the vertical center), or `null`
+  /// if none is laid out yet.
+  Rect? findTourAyahNumberGlobalRect() {
+    final pageRect = _visiblePageGlobalRect();
+    if (pageRect == null) return null;
+
+    final boxes = _hitTester.getVerseEndBoxes(
+      textKey: _textKey,
+      entries: _verseEndEntries,
+    );
+    if (boxes.isEmpty) return null;
+
+    Rect? bestRect;
+    var bestDistance = double.infinity;
+    final targetY = pageRect.center.dy;
+    for (final box in boxes) {
+      final globalRect = _hitTester.localRectToGlobal(
+        textKey: _textKey,
+        localRect: box.rect,
+      );
+      if (globalRect == null || !pageRect.contains(globalRect.center)) continue;
+      final dist = (globalRect.center.dy - targetY).abs();
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        bestRect = globalRect;
+      }
+    }
+    if (bestRect == null) return null;
+
+    final diameter =
+        (math.max(bestRect.width, bestRect.height) + 12.0).clamp(40.0, 50.0);
+    return Rect.fromCenter(
+      center: bestRect.center,
+      width: diameter,
+      height: diameter,
+    );
+  }
+
+  /// Returns a global [Rect] framing a 1–2 word sample phrase near the middle
+  /// of this page for the product tour, or `null` if not laid out yet.
+  Rect? findTourWordPhraseGlobalRect() {
+    final pageRect = _visiblePageGlobalRect();
+    if (pageRect == null) return null;
+
+    final boxes = _hitTester.getWordBoxes(
+      textKey: _textKey,
+      entries: _wordEntries,
+    );
+    if (boxes.isEmpty) return null;
+
+    var bestIndex = -1;
+    Rect? bestGlobal;
+    var bestScore = double.infinity;
+    final target = pageRect.center;
+    for (var i = 0; i < boxes.length; i++) {
+      final globalRect = _hitTester.localRectToGlobal(
+        textKey: _textKey,
+        localRect: boxes[i].rect,
+      );
+      if (globalRect == null || !pageRect.contains(globalRect.center)) continue;
+      final dx = globalRect.center.dx - target.dx;
+      final dy = (globalRect.center.dy - target.dy) * 2.5;
+      final score = dx * dx + dy * dy;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIndex = i;
+        bestGlobal = globalRect;
+      }
+    }
+    if (bestIndex < 0 || bestGlobal == null) return null;
+
+    final anchorPos = boxes[bestIndex].position;
+    var phraseRect = bestGlobal;
+    for (final neighborIdx in [bestIndex + 1, bestIndex - 1]) {
+      if (neighborIdx < 0 || neighborIdx >= boxes.length) continue;
+      final neighbor = boxes[neighborIdx];
+      if (neighbor.position.surah != anchorPos.surah ||
+          neighbor.position.verse != anchorPos.verse) {
+        continue;
+      }
+      final neighborGlobal = _hitTester.localRectToGlobal(
+        textKey: _textKey,
+        localRect: neighbor.rect,
+      );
+      if (neighborGlobal == null) continue;
+      if ((neighborGlobal.center.dy - bestGlobal.center.dy).abs() < 8.0) {
+        phraseRect = phraseRect.expandToInclude(neighborGlobal);
+        break;
+      }
+    }
+
+    final h = phraseRect.height;
+    return Rect.fromLTRB(
+      phraseRect.left - 8.0,
+      phraseRect.top + h * 0.14,
+      phraseRect.right + 8.0,
+      phraseRect.bottom - h * 0.06,
+    );
+  }
+
+  Rect? _visiblePageGlobalRect() {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !box.attached) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
   }
 
   void _updateSelection(WordSelectionRange? next) {
