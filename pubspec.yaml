@@ -72,6 +72,7 @@ flutter:
     - assets/mutashabihat/phrase_verses.json
     - assets/mutashabihat/similar_ayahs.json
     - assets/gharib/al-muyassar-fi-al-gharib.json
+    - assets/topical-division/topics.json
 
   fonts:
     - family: IBMPlexSansArabic

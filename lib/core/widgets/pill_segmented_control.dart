@@ -11,6 +11,7 @@ class PillSegmentedControl<T> extends StatelessWidget {
   final T selected;
   final String Function(T value) labelOf;
   final ValueChanged<T> onChanged;
+  final Set<T>? disabledValues;
   final bool expandSegments;
   final bool compact;
   final double borderRadius;
@@ -21,6 +22,7 @@ class PillSegmentedControl<T> extends StatelessWidget {
     required this.selected,
     required this.labelOf,
     required this.onChanged,
+    this.disabledValues,
     this.expandSegments = false,
     this.compact = false,
     this.borderRadius = 12,
@@ -47,13 +49,14 @@ class PillSegmentedControl<T> extends StatelessWidget {
 
   Widget _buildSegment(AppPalette palette, T value) {
     final isSelected = value == selected;
+    final isDisabled = disabledValues?.contains(value) ?? false;
     final innerRadius = (borderRadius - 3).clamp(4.0, 20.0);
     final child = Material(
       color: isSelected ? palette.accentGreen : Colors.transparent,
       borderRadius: BorderRadius.circular(innerRadius),
       child: InkWell(
         borderRadius: BorderRadius.circular(innerRadius),
-        onTap: () => onChanged(value),
+        onTap: isDisabled ? null : () => onChanged(value),
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 10 : 8,
@@ -68,7 +71,11 @@ class PillSegmentedControl<T> extends StatelessWidget {
               style: TextStyle(
                 fontSize: compact ? 12 : 12.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? Colors.white : palette.ink,
+                color: isSelected
+                    ? Colors.white
+                    : isDisabled
+                        ? palette.mutedInk.withValues(alpha: 0.45)
+                        : palette.ink,
               ),
             ),
           ),

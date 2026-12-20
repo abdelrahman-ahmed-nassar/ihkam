@@ -6,6 +6,7 @@ import '../../memorization/data/session_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/models/review_session.dart';
+import '../data/topics_repository.dart';
 import 'mushaf_preferences_store.dart';
 import 'self_test_reveal_state.dart';
 
@@ -18,10 +19,12 @@ class MushafObservationController extends ChangeNotifier {
   static const visibleMarkerTypesKey =
       MushafPreferencesStore.visibleMarkerTypesKey;
   static const showGharibKey = MushafPreferencesStore.showGharibKey;
+  static const showTopicsKey = MushafPreferencesStore.showTopicsKey;
 
   final ObservationRepository _repository;
   final SessionRepository _sessionRepository;
   final MushafPreferencesStore _preferencesStore;
+  final TopicsRepository _topicsRepository;
   final SelfTestRevealState _selfTestState;
 
   final Map<int, List<MemorizationObservation>> _observationsByPage = {};
@@ -33,6 +36,7 @@ class MushafObservationController extends ChangeNotifier {
   Set<ObservationType> _visibleMarkerTypes =
       Set<ObservationType>.from(ObservationType.values);
   bool _showGharib = false;
+  bool _showTopics = false;
   ReviewSession? _activeSession;
   Set<int> _activeSessionObservationIds = {};
   bool _filterToActiveSession = true;
@@ -42,12 +46,27 @@ class MushafObservationController extends ChangeNotifier {
     ObservationRepository? repository,
     SessionRepository? sessionRepository,
     MushafPreferencesStore? preferencesStore,
+    TopicsRepository? topicsRepository,
   })  : _repository = repository ?? ObservationRepository.instance,
         _sessionRepository = sessionRepository ?? SessionRepository.instance,
         _preferencesStore = preferencesStore ?? MushafPreferencesStore(),
+        _topicsRepository = topicsRepository ?? TopicsRepository.instance,
         _selfTestState = SelfTestRevealState();
 
   ObservationDisplayMode get displayMode => _displayMode;
+
+  /// Active presentation mode on the Mushaf page. When [_showTopics] is enabled,
+  /// [ObservationDisplayMode.markers] and [ObservationDisplayMode.textColor] are
+  /// coerced to [ObservationDisplayMode.underline] at runtime without altering
+  /// the user's saved [displayMode].
+  ObservationDisplayMode get effectiveDisplayMode {
+    if (_showTopics &&
+        (_displayMode == ObservationDisplayMode.markers ||
+            _displayMode == ObservationDisplayMode.textColor)) {
+      return ObservationDisplayMode.underline;
+    }
+    return _displayMode;
+  }
 
   bool get showMarkers => _displayMode != ObservationDisplayMode.off;
 
@@ -55,6 +74,8 @@ class MushafObservationController extends ChangeNotifier {
       Set.unmodifiable(_visibleMarkerTypes);
 
   bool get showGharib => _showGharib;
+
+  bool get showTopics => _showTopics;
 
   ReviewSession? get activeSession => _activeSession;
 
@@ -173,6 +194,20 @@ class MushafObservationController extends ChangeNotifier {
     if (loaded.showGharib != null && loaded.showGharib != _showGharib) {
       _showGharib = loaded.showGharib!;
       changed = true;
+    }
+
+    if (loaded.showTopics != null && loaded.showTopics != _showTopics) {
+      _showTopics = loaded.showTopics!;
+      changed = true;
+    }
+
+    if (_showTopics && !_topicsRepository.isLoaded) {
+      _topicsRepository.ensureLoaded().then((_) {
+        if (!_disposed && _showTopics) {
+          _invalidateAllPages();
+          notifyListeners();
+        }
+      });
     }
 
     if (changed) {
@@ -335,6 +370,21 @@ class MushafObservationController extends ChangeNotifier {
     _invalidateAllPages();
     notifyListeners();
     await _preferencesStore.saveShowGharib(_showGharib);
+  }
+
+  Future<void> toggleTopics() async {
+    _showTopics = !_showTopics;
+    if (_showTopics && !_topicsRepository.isLoaded) {
+      _topicsRepository.ensureLoaded().then((_) {
+        if (!_disposed && _showTopics) {
+          _invalidateAllPages();
+          notifyListeners();
+        }
+      });
+    }
+    _invalidateAllPages();
+    notifyListeners();
+    await _preferencesStore.saveShowTopics(_showTopics);
   }
 
   Future<void> saveLastPage(int page) => _preferencesStore.saveLastPage(page);

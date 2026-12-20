@@ -26,6 +26,7 @@ import '../widgets/mushaf_page.dart';
 import '../widgets/mushaf_product_tour.dart';
 import '../widgets/mushaf_settings_drawer.dart';
 import '../widgets/mushaf_top_hud.dart';
+import '../widgets/page_topics_sheet.dart';
 import '../widgets/self_test_control_bar.dart';
 import '../widgets/themed_surah_header.dart';
 import 'about_page.dart';
@@ -486,6 +487,20 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _openPageTopicsSheet() async {
+    final target = await showPageTopicsSheet(
+      context: context,
+      pageNumber: _currentPage,
+    );
+    if (!mounted || target == null) return;
+    _highlightedAyahNotifier.value = (
+      pageNumber: _currentPage,
+      surah: target.surah,
+      verse: target.verse,
+      token: ++_highlightToken,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
@@ -503,12 +518,15 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
           return ListenableBuilder(
             listenable: _controller,
             builder: (context, _) => MushafSettingsDrawer(
-              displayMode: _controller.displayMode,
+              displayMode: _controller.effectiveDisplayMode,
               onChangedDisplayMode: _controller.setDisplayMode,
               visibleMarkerTypes: _controller.visibleMarkerTypes,
               onToggleMarkerType: _controller.toggleMarkerType,
               showGharib: _controller.showGharib,
               onToggleGharib: _controller.toggleGharib,
+              showTopics: _controller.showTopics,
+              onToggleTopics: _controller.toggleTopics,
+              onOpenTopicsSheet: _openPageTopicsSheet,
               activeAccount: accountController?.activeAccount,
               onOpenAccounts: accountController == null ? null : _openAccounts,
               onOpenSettings: _openSettings,
@@ -552,9 +570,11 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                     isBookmarked: _bookmarkedPagesNotifier.value.contains(page),
                     hasActiveSession: _controller.activeSession != null,
                     activeSessionCount: _controller.activeSessionObservationCount,
+                    showTopics: _controller.showTopics,
                     onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
                     onToggleBookmark: _toggleCurrentPageBookmark,
                     onTapSessionPill: _openActiveSessionSummary,
+                    onOpenTopicsSheet: _openPageTopicsSheet,
                     onOpenIndex: _openIndex,
                     menuButtonKey: _tourMenuKey,
                     indexBarKey: _tourIndexBarKey,
@@ -649,9 +669,10 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                               theme: qcfTheme,
                               observations:
                                   _controller.observationsForPage(page),
-                              displayMode: _controller.displayMode,
+                              displayMode: _controller.effectiveDisplayMode,
                               selectionMode: selectionMode,
                               showGharib: _controller.showGharib,
+                              showTopics: _controller.showTopics,
                               maskUnrevealedAyahs: _controller.isSelfTestActive,
                               revealedGlobalAyahs:
                                   _controller.revealedGlobalAyahs,

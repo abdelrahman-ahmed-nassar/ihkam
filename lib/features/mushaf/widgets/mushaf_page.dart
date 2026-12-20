@@ -14,6 +14,7 @@ import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/widgets/mutashabihat_link_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../data/gharib_repository.dart';
+import '../data/topics_repository.dart';
 import '../models/word_selection_mode.dart';
 import '../utils/mushaf_overlay_calculator.dart';
 import '../utils/mushaf_word_hit_tester.dart';
@@ -36,6 +37,8 @@ class MushafPage extends StatefulWidget {
   final ObservationDisplayMode displayMode;
   final bool showGharib;
   final GharibRepository? gharibRepository;
+  final bool showTopics;
+  final TopicsRepository? topicsRepository;
   final bool maskUnrevealedAyahs;
   final Set<int> revealedGlobalAyahs;
   final Future<MemorizationObservation?> Function(
@@ -78,6 +81,8 @@ class MushafPage extends StatefulWidget {
     this.displayMode = ObservationDisplayMode.textColor,
     this.showGharib = false,
     this.gharibRepository,
+    this.showTopics = false,
+    this.topicsRepository,
     this.maskUnrevealedAyahs = false,
     this.revealedGlobalAyahs = const {},
     required this.onCreateObservation,
@@ -132,6 +137,7 @@ class MushafPageState extends State<MushafPage>
   AppPalette? _cachedPalette;
   Map<String, List<WordIndexRange>> _gharibGlyphRanges = const {};
   int _gharibLoadToken = 0;
+  int _topicsLoadToken = 0;
 
   @override
   void initState() {
@@ -172,6 +178,9 @@ class MushafPageState extends State<MushafPage>
     if (widget.showGharib) {
       _loadGharibForPage();
     }
+    if (widget.showTopics) {
+      _ensureTopicsLoaded();
+    }
     _scheduleOverlayUpdate();
     if (widget.highlightedAyah != null) {
       _scheduleAyahHighlight(widget.highlightedAyah!);
@@ -208,6 +217,8 @@ class MushafPageState extends State<MushafPage>
     super.didUpdateWidget(oldWidget);
     final pageChanged = oldWidget.pageNumber != widget.pageNumber;
     final gharibToggled = oldWidget.showGharib != widget.showGharib;
+    final topicsToggled = oldWidget.showTopics != widget.showTopics ||
+        oldWidget.topicsRepository != widget.topicsRepository;
     final layoutChanged = oldWidget.sp != widget.sp ||
         oldWidget.h != widget.h ||
         oldWidget.theme != widget.theme;
@@ -249,8 +260,13 @@ class MushafPageState extends State<MushafPage>
       _updateSelection(null);
     }
 
+    if (topicsToggled && widget.showTopics) {
+      _ensureTopicsLoaded();
+    }
+
     if (pageChanged ||
         gharibToggled ||
+        topicsToggled ||
         layoutChanged ||
         observationsChanged ||
         revealedChanged ||
@@ -269,6 +285,7 @@ class MushafPageState extends State<MushafPage>
     }
     if (displayModeChanged ||
         gharibToggled ||
+        topicsToggled ||
         observationsChanged ||
         maskChanged ||
         revealedChanged ||
@@ -373,6 +390,17 @@ class MushafPageState extends State<MushafPage>
     _scheduleOverlayUpdate();
   }
 
+  Future<void> _ensureTopicsLoaded() async {
+    final repo = widget.topicsRepository ?? TopicsRepository.instance;
+    if (repo.isLoaded) return;
+    final token = ++_topicsLoadToken;
+    await repo.ensureLoaded();
+    if (!mounted || token != _topicsLoadToken || !widget.showTopics) return;
+    setState(() {
+      _cachedBuiltSpans = null;
+    });
+  }
+
   TextStyle? _styleForGharib() {
     switch (widget.displayMode) {
       case ObservationDisplayMode.off:
@@ -469,48 +497,83 @@ class MushafPageState extends State<MushafPage>
     });
   }
 
-  TextStyle? _highlightStyleForWord(WordPosition pos) {
-    if (widget.maskUnrevealedAyahs && !_isAyahRevealed(pos.surah, pos.verse)) {
-      return const TextStyle(color: Colors.transparent);
-    }
-    if (widget.displayMode == ObservationDisplayMode.off) return null;
-    if (widget.observations.isNotEmpty) {
-      final matchedObs = MushafOverlayCalculator.matchObservationAt(
-        widget.observations,
-        pos,
-      );
-      if (matchedObs != null) return _styleForObservation(matchedObs);
-    }
-    if (widget.showGharib &&
-        _gharibGlyphRanges.isNotEmpty &&
-        MushafOverlayCalculator.isGharibWord(_gharibGlyphRanges, pos)) {
-      return _styleForGharib();
-    }
-    return null;
-  }
-
-  TextStyle? _highlightStyleForVerseEnd(int surah, int verse, int wordCount) {
-    if (wordCount <= 0 ||
-        widget.observations.isEmpty ||
-        widget.displayMode == ObservationDisplayMode.off) {
-      return null;
-    }
+  Color? _topicBackgroundColor(int surah, int verse, AppPalette palette) {
+    if (!widget.showTopics) return null;
     if (widget.maskUnrevealedAyahs && !_isAyahRevealed(surah, verse)) {
       return null;
     }
-    final lastWord = WordPosition(
-      surah: surah,
-      verse: verse,
-      wordIndex: wordCount - 1,
-    );
-    MemorizationObservation? matchedObs;
-    for (final obs in widget.observations) {
-      if (obs.contains(lastWord) &&
-          (obs.end.surah > surah || obs.end.verse > verse)) {
-        matchedObs = obs;
+    final repo = widget.topicsRepository ?? TopicsRepository.instance;
+    final entry = repo.topicForAyahSync(surah, verse);
+    if (entry == null) return null;
+    final base = entry.colorFor(isDark: palette.isDark);
+    return palette.isDark ? base : base.withValues(alpha: 0.78);
+  }
+
+  TextStyle? _highlightStyleForWord(WordPosition pos, AppPalette palette) {
+    if (widget.maskUnrevealedAyahs && !_isAyahRevealed(pos.surah, pos.verse)) {
+      return const TextStyle(color: Colors.transparent);
+    }
+    final topicBg = _topicBackgroundColor(pos.surah, pos.verse, palette);
+    TextStyle? fgStyle;
+    if (widget.displayMode != ObservationDisplayMode.off) {
+      if (widget.observations.isNotEmpty) {
+        final matchedObs = MushafOverlayCalculator.matchObservationAt(
+          widget.observations,
+          pos,
+        );
+        if (matchedObs != null) {
+          fgStyle = _styleForObservation(matchedObs);
+        }
+      }
+      if (fgStyle == null &&
+          widget.showGharib &&
+          _gharibGlyphRanges.isNotEmpty &&
+          MushafOverlayCalculator.isGharibWord(_gharibGlyphRanges, pos)) {
+        fgStyle = _styleForGharib();
       }
     }
-    return matchedObs != null ? _styleForObservation(matchedObs) : null;
+    if (topicBg == null) return fgStyle;
+    if (fgStyle == null) return TextStyle(backgroundColor: topicBg);
+    return fgStyle.copyWith(
+      backgroundColor: fgStyle.backgroundColor ?? topicBg,
+    );
+  }
+
+  TextStyle? _highlightStyleForVerseEnd(
+    int surah,
+    int verse,
+    int wordCount,
+    AppPalette palette,
+  ) {
+    if (widget.maskUnrevealedAyahs && !_isAyahRevealed(surah, verse)) {
+      return null;
+    }
+    final topicBg = _topicBackgroundColor(surah, verse, palette);
+    TextStyle? obsStyle;
+    if (wordCount > 0 &&
+        widget.observations.isNotEmpty &&
+        widget.displayMode != ObservationDisplayMode.off) {
+      final lastWord = WordPosition(
+        surah: surah,
+        verse: verse,
+        wordIndex: wordCount - 1,
+      );
+      MemorizationObservation? matchedObs;
+      for (final obs in widget.observations) {
+        if (obs.contains(lastWord) &&
+            (obs.end.surah > surah || obs.end.verse > verse)) {
+          matchedObs = obs;
+        }
+      }
+      if (matchedObs != null) {
+        obsStyle = _styleForObservation(matchedObs);
+      }
+    }
+    if (topicBg == null) return obsStyle;
+    if (obsStyle == null) return TextStyle(backgroundColor: topicBg);
+    return obsStyle.copyWith(
+      backgroundColor: obsStyle.backgroundColor ?? topicBg,
+    );
   }
 
   /// Returns a tight square global [Rect] centered on a visible ayah number
@@ -1001,8 +1064,9 @@ class MushafPageState extends State<MushafPage>
         theme: widget.theme,
         sp: widget.sp,
         h: widget.h,
-        wordHighlightStyle: _highlightStyleForWord,
-        verseEndHighlightStyle: _highlightStyleForVerseEnd,
+        wordHighlightStyle: (pos) => _highlightStyleForWord(pos, palette),
+        verseEndHighlightStyle: (surah, verse, wordCount) =>
+            _highlightStyleForVerseEnd(surah, verse, wordCount, palette),
       );
       _wordEntries = _cachedBuiltSpans!.wordEntries;
       _verseEndEntries = _cachedBuiltSpans!.verseEndEntries;

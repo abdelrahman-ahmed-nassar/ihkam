@@ -10,6 +10,7 @@ abstract final class AccountPreferences {
   static const String displayModeKey = 'observation_display_mode';
   static const String visibleMarkerTypesKey = 'visible_marker_types';
   static const String showGharibKey = 'show_gharib_highlights';
+  static const String showTopicsKey = 'show_topical_division';
   static const String selectedTafsirSourceKey = 'selected_tafsir_source_id';
   static const String themeStyleKey = 'app_theme_style';
   static const String nightModeKey = 'app_night_mode';
@@ -20,6 +21,7 @@ abstract final class AccountPreferences {
     displayModeKey,
     visibleMarkerTypesKey,
     showGharibKey,
+    showTopicsKey,
     selectedTafsirSourceKey,
     themeStyleKey,
     nightModeKey,

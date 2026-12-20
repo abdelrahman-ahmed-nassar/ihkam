@@ -110,6 +110,13 @@ class AboutPage extends StatelessWidget {
                   'كتاب «الميسر في غريب القرآن» عبر المكتبة الشاملة للقرآن الكريم (QUL) من Tarteel AI:\n'
                   'qul.tarteel.ai/resources/tafsir/519',
             ),
+            const SizedBox(height: 10),
+            const _SourceTile(
+              title: 'التفصيل الموضوعي',
+              subtitle:
+                  'كتاب «التفسير الموضوعي للحافظ المتقن مع أسباب النزول وشرح المفردات» (دار غار حراء — دمشق)، عبر مستودع بيانات القرآن المفتوح:\n'
+                  'github.com/meibassam/Quran-Data-JSON',
+            ),
           ],
         ),
       ),

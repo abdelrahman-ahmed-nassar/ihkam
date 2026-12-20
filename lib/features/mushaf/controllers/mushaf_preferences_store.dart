@@ -12,6 +12,7 @@ class MushafPreferencesStore {
   static const displayModeKey = AccountPreferences.displayModeKey;
   static const visibleMarkerTypesKey = AccountPreferences.visibleMarkerTypesKey;
   static const showGharibKey = AccountPreferences.showGharibKey;
+  static const showTopicsKey = AccountPreferences.showTopicsKey;
 
   SharedPreferences? _prefs;
 
@@ -24,6 +25,7 @@ class MushafPreferencesStore {
         ObservationDisplayMode? displayMode,
         Set<ObservationType>? visibleMarkerTypes,
         bool? showGharib,
+        bool? showTopics,
       })> load() async {
     final prefs = await _getPrefs();
 
@@ -57,10 +59,14 @@ class MushafPreferencesStore {
     final showGharib = prefs.getBool(
       AccountPreferences.scopedKey(showGharibKey),
     );
+    final showTopics = prefs.getBool(
+      AccountPreferences.scopedKey(showTopicsKey),
+    );
     return (
       displayMode: displayMode,
       visibleMarkerTypes: visibleTypes,
       showGharib: showGharib,
+      showTopics: showTopics,
     );
   }
 
@@ -88,6 +94,14 @@ class MushafPreferencesStore {
     final prefs = await _getPrefs();
     await prefs.setBool(
       AccountPreferences.scopedKey(showGharibKey),
+      value,
+    );
+  }
+
+  Future<void> saveShowTopics(bool value) async {
+    final prefs = await _getPrefs();
+    await prefs.setBool(
+      AccountPreferences.scopedKey(showTopicsKey),
       value,
     );
   }

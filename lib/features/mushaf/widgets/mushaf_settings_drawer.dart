@@ -7,6 +7,7 @@ import '../../accounts/widgets/account_avatar.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/models/observation_type.dart';
 import '../data/gharib_repository.dart';
+import '../data/topics_repository.dart';
 
 /// Slide-out sidebar for Mushaf display and memorization settings.
 class MushafSettingsDrawer extends StatelessWidget {
@@ -16,6 +17,9 @@ class MushafSettingsDrawer extends StatelessWidget {
   final ValueChanged<ObservationType> onToggleMarkerType;
   final bool showGharib;
   final VoidCallback? onToggleGharib;
+  final bool showTopics;
+  final VoidCallback? onToggleTopics;
+  final VoidCallback? onOpenTopicsSheet;
   final UserAccount? activeAccount;
   final VoidCallback? onOpenAccounts;
   final VoidCallback? onOpenSettings;
@@ -41,6 +45,9 @@ class MushafSettingsDrawer extends StatelessWidget {
     required this.onToggleMarkerType,
     this.showGharib = false,
     this.onToggleGharib,
+    this.showTopics = false,
+    this.onToggleTopics,
+    this.onOpenTopicsSheet,
     this.activeAccount,
     this.onOpenAccounts,
     this.onOpenSettings,
@@ -125,11 +132,31 @@ class MushafSettingsDrawer extends StatelessWidget {
                           values: ObservationDisplayMode.values,
                           selected: displayMode,
                           labelOf: (mode) => mode.labelAr,
-                          onChanged: onChangedDisplayMode,
+                          onChanged: (mode) {
+                            if (mode != displayMode) {
+                              onChangedDisplayMode(mode);
+                            }
+                          },
+                          disabledValues: showTopics
+                              ? const {
+                                  ObservationDisplayMode.markers,
+                                  ObservationDisplayMode.textColor,
+                                }
+                              : null,
                           expandSegments: true,
                           compact: true,
                           borderRadius: 10,
                         ),
+                        if (showTopics) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            'يُستخدم التسطير تلقائياً مع التفصيل الموضوعي',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: palette.mutedInk,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -153,6 +180,11 @@ class MushafSettingsDrawer extends StatelessWidget {
                           ],
                         ],
                       ),
+                    ),
+                  if (onToggleTopics != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: _buildTopicsToggleRow(palette),
                     ),
                   Divider(color: palette.borderSubtle, height: 8),
                   _buildNavTile(
@@ -225,6 +257,16 @@ class MushafSettingsDrawer extends StatelessWidget {
                       onOpenTadabbur();
                     },
                   ),
+                  if (onOpenTopicsSheet != null)
+                    _buildNavTile(
+                      palette: palette,
+                      icon: Icons.palette_outlined,
+                      title: 'موضوعات الصفحة ودليل الألوان',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onOpenTopicsSheet!();
+                      },
+                    ),
                   _buildNavTile(
                     palette: palette,
                     icon: Icons.bar_chart_rounded,
@@ -341,20 +383,45 @@ class MushafSettingsDrawer extends StatelessWidget {
   }
 
   Widget _buildGharibToggleRow(AppPalette palette) {
-    final swatch = GharibRepository.swatchColor;
+    return _buildFeatureToggleRow(
+      palette: palette,
+      swatch: GharibRepository.swatchColor,
+      title: 'غريب القرآن',
+      value: showGharib,
+      onToggle: onToggleGharib,
+    );
+  }
+
+  Widget _buildTopicsToggleRow(AppPalette palette) {
+    return _buildFeatureToggleRow(
+      palette: palette,
+      swatch: TopicsRepository.swatchColor,
+      title: 'التفصيل الموضوعي',
+      value: showTopics,
+      onToggle: onToggleTopics,
+    );
+  }
+
+  Widget _buildFeatureToggleRow({
+    required AppPalette palette,
+    required Color swatch,
+    required String title,
+    required bool value,
+    required VoidCallback? onToggle,
+  }) {
     return Material(
-      color: showGharib ? swatch.withValues(alpha: 0.08) : palette.cardBg,
+      color: value ? swatch.withValues(alpha: 0.08) : palette.cardBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: showGharib
+          color: value
               ? swatch.withValues(alpha: 0.45)
               : palette.borderSubtle,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onToggleGharib,
+        onTap: onToggle,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
@@ -370,10 +437,10 @@ class MushafSettingsDrawer extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'غريب القرآن',
+                  title,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: showGharib ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: value ? FontWeight.w700 : FontWeight.w500,
                     color: palette.ink,
                   ),
                 ),
@@ -383,10 +450,10 @@ class MushafSettingsDrawer extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.contain,
                   child: Switch.adaptive(
-                    value: showGharib,
+                    value: value,
                     activeTrackColor: swatch,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    onChanged: (_) => onToggleGharib?.call(),
+                    onChanged: (_) => onToggle?.call(),
                   ),
                 ),
               ),

@@ -13,9 +13,11 @@ class MushafTopHud extends StatelessWidget {
   final bool isBookmarked;
   final bool hasActiveSession;
   final int activeSessionCount;
+  final bool showTopics;
   final VoidCallback onOpenSettings;
   final VoidCallback? onToggleBookmark;
   final VoidCallback? onTapSessionPill;
+  final VoidCallback? onOpenTopicsSheet;
   final void Function(int tabIndex) onOpenIndex;
   final Key? menuButtonKey;
   final Key? indexBarKey;
@@ -30,9 +32,11 @@ class MushafTopHud extends StatelessWidget {
     this.isBookmarked = false,
     this.hasActiveSession = false,
     this.activeSessionCount = 0,
+    this.showTopics = false,
     required this.onOpenSettings,
     this.onToggleBookmark,
     this.onTapSessionPill,
+    this.onOpenTopicsSheet,
     required this.onOpenIndex,
     this.menuButtonKey,
     this.indexBarKey,
@@ -94,6 +98,21 @@ class MushafTopHud extends StatelessWidget {
               _ActiveSessionPill(
                 count: activeSessionCount,
                 onTap: onTapSessionPill,
+              ),
+            ],
+            if (showTopics && onOpenTopicsSheet != null) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: Icon(
+                  Icons.palette_outlined,
+                  size: 19,
+                  color: palette.ink,
+                ),
+                tooltip: 'موضوعات الصفحة ودليل الألوان',
+                onPressed: onOpenTopicsSheet,
               ),
             ],
             const SizedBox(width: 6),
