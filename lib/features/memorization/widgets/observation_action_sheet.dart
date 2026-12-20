@@ -193,7 +193,7 @@ class _ObservationActionContentState extends State<_ObservationActionContent> {
                     await widget.onUpdate(widget.observation.type, note);
                   }
                 },
-                child: const Text('حفظ الملاحظة'),
+                child: const Text('حفظ'),
               ),
             ],
           ),

@@ -12,6 +12,7 @@ import '../../memorization/data/observation_repository.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/widgets/mutashabihat_link_sheet.dart';
+import '../../memorization/widgets/observation_action_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../data/gharib_repository.dart';
 import '../data/topics_repository.dart';
@@ -836,25 +837,49 @@ class MushafPageState extends State<MushafPage>
       a: sel.start,
       b: sel.end,
       overlappingObservation: overlapping,
+      canToggleMastered: widget.onSetMastered != null,
     );
     if (!mounted) return;
 
     _updateSelection(null);
 
     if (result == null) return;
-    if (result.repeatExisting && overlapping != null) {
-      await widget.onIncrementRepeat?.call(overlapping);
-      return;
-    }
-
-    final created = await widget.onCreateObservation(
-      sel.start,
-      sel.end,
-      result.type,
-      result.note,
-    );
-    if (result.type == ObservationType.mutashabihat && mounted) {
-      await _offerGroupLinkForCreated(created, sel.start, sel.end);
+    switch (result) {
+      case RepeatExistingObservationResult():
+        if (overlapping != null) {
+          await widget.onIncrementRepeat?.call(overlapping);
+        }
+      case ToggleMasteredExistingObservationResult():
+        if (overlapping != null) {
+          await widget.onSetMastered?.call(
+            overlapping,
+            !overlapping.isMastered,
+          );
+        }
+      case EditExistingObservationResult():
+        if (overlapping != null) {
+          await showObservationActionSheet(
+            context: context,
+            observation: overlapping,
+            onUpdate: (type, note) =>
+                widget.onUpdateObservation(overlapping, type, note),
+            onDelete: () => widget.onDeleteObservation(overlapping),
+          );
+        }
+      case DeleteExistingObservationResult():
+        if (overlapping != null) {
+          await widget.onDeleteObservation(overlapping);
+        }
+      case CreateObservationResult(:final type, :final note):
+        final created = await widget.onCreateObservation(
+          sel.start,
+          sel.end,
+          type,
+          note,
+        );
+        if (type == ObservationType.mutashabihat && mounted) {
+          await _offerGroupLinkForCreated(created, sel.start, sel.end);
+        }
     }
   }
 
