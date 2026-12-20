@@ -98,140 +98,113 @@ class _SessionSummaryContentState extends State<_SessionSummaryContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.session.name,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: palette.ink,
+          _buildHeader(palette, range),
+          const SizedBox(height: 12),
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                if (widget.session.isActive && widget.onChangeMode != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: PillSegmentedControl<SessionMode>(
+                        values: SessionMode.values,
+                        selected: _mode,
+                        labelOf: (m) => m.labelAr,
+                        expandSegments: true,
+                        onChanged: (m) {
+                          setState(() => _mode = m);
+                          widget.onChangeMode!(m);
+                        },
                       ),
                     ),
-                    if (range.isNotEmpty)
-                      Text(
-                        range,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: palette.mutedInk,
+                  ),
+                if (widget.session.isActive &&
+                    widget.onToggleFilterToSession != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color: palette.cardBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: SwitchListTile.adaptive(
+                          dense: true,
+                          title: const Text(
+                            'عرض مواضع الجلسة الحالية فقط على المصحف',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          value: _filterToSession,
+                          activeTrackColor: palette.accentGreen,
+                          onChanged: (val) {
+                            setState(() => _filterToSession = val);
+                            widget.onToggleFilterToSession!(val);
+                          },
                         ),
                       ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: palette.mutedInk,
-                ),
-                tooltip: 'تعديل الجلسة',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.of(context).pop('edit'),
-              ),
-              if (widget.session.isActive)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.accentGreen.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    'جلسة نشطة',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: palette.accentGreen,
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (widget.session.isActive && widget.onChangeMode != null) ...[
-            PillSegmentedControl<SessionMode>(
-              values: SessionMode.values,
-              selected: _mode,
-              labelOf: (m) => m.labelAr,
-              expandSegments: true,
-              onChanged: (m) {
-                setState(() => _mode = m);
-                widget.onChangeMode!(m);
-              },
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (widget.session.isActive &&
-              widget.onToggleFilterToSession != null) ...[
-            Material(
-              color: palette.cardBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: SwitchListTile.adaptive(
-                dense: true,
-                title: const Text(
-                  'عرض مواضع الجلسة الحالية فقط على المصحف',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                if (_loading)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: palette.accentGreen,
+                      ),
+                    ),
+                  )
+                else if (summary != null) ...[
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            _SummaryKpi(
+                              label: 'جديد',
+                              value: convertToArabicNumber(
+                                '${summary.createdCount}',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _SummaryKpi(
+                              label: 'تكرار',
+                              value: convertToArabicNumber(
+                                '${summary.repeatedCount}',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _SummaryKpi(
+                              label: 'إتقان',
+                              value: convertToArabicNumber(
+                                '${summary.masteredCount}',
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (summary.byType.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _SessionTypeBreakdown(byType: summary.byType),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
+                    ),
                   ),
-                ),
-                value: _filterToSession,
-                activeTrackColor: palette.accentGreen,
-                onChanged: (val) {
-                  setState(() => _filterToSession = val);
-                  widget.onToggleFilterToSession!(val);
-                },
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (_loading)
-            Expanded(
-              child: Center(
-                child: CircularProgressIndicator(color: palette.accentGreen),
-              ),
-            )
-          else if (summary != null) ...[
-            Row(
-              children: [
-                _SummaryKpi(
-                  label: 'جديد',
-                  value: convertToArabicNumber('${summary.createdCount}'),
-                ),
-                const SizedBox(width: 8),
-                _SummaryKpi(
-                  label: 'تكرار',
-                  value: convertToArabicNumber('${summary.repeatedCount}'),
-                ),
-                const SizedBox(width: 8),
-                _SummaryKpi(
-                  label: 'إتقان',
-                  value: convertToArabicNumber('${summary.masteredCount}'),
-                ),
-              ],
-            ),
-            if (summary.byType.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              _SessionTypeBreakdown(byType: summary.byType),
-            ],
-            const SizedBox(height: 12),
-            Expanded(
-              child: summary.entries.isEmpty
-                  ? const AppEmptyState(
-                      message: 'لم تُسجل ملاحظات في هذه الجلسة بعد.',
-                      fontSize: 14,
+                  if (summary.entries.isEmpty)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: AppEmptyState(
+                        message: 'لم تُسجل ملاحظات في هذه الجلسة بعد.',
+                        fontSize: 14,
+                      ),
                     )
-                  : ListView.separated(
+                  else
+                    SliverList.separated(
                       itemCount: summary.entries.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
@@ -249,7 +222,11 @@ class _SessionSummaryContentState extends State<_SessionSummaryContent> {
                         );
                       },
                     ),
+                ],
+              ],
             ),
+          ),
+          if (!_loading && summary != null) ...[
             const SizedBox(height: 10),
             _SessionFooterActions(
               isActive: widget.session.isActive,
@@ -258,6 +235,65 @@ class _SessionSummaryContentState extends State<_SessionSummaryContent> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildHeader(AppPalette palette, String range) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.session.name,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: palette.ink,
+                ),
+              ),
+              if (range.isNotEmpty)
+                Text(
+                  range,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: palette.mutedInk,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        IconButton(
+          icon: Icon(
+            Icons.edit_outlined,
+            size: 20,
+            color: palette.mutedInk,
+          ),
+          tooltip: 'تعديل الجلسة',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => Navigator.of(context).pop('edit'),
+        ),
+        if (widget.session.isActive)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 4,
+            ),
+            decoration: BoxDecoration(
+              color: palette.accentGreen.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'جلسة نشطة',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: palette.accentGreen,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

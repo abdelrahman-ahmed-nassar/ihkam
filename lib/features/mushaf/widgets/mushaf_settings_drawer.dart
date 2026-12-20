@@ -135,22 +135,22 @@ class MushafSettingsDrawer extends StatelessWidget {
                   ),
                   if (displayMode != ObservationDisplayMode.off)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (
-                            var i = 0;
-                            i < ObservationType.values.length;
-                            i++
-                          )
-                            _buildTypeFilterChip(
-                              palette,
-                              ObservationType.values[i],
-                            ),
-                          if (onToggleGharib != null)
-                            _buildGharibFilterChip(palette),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final type in ObservationType.values)
+                                _buildTypeFilterChip(palette, type),
+                            ],
+                          ),
+                          if (onToggleGharib != null) ...[
+                            const SizedBox(height: 8),
+                            _buildGharibToggleRow(palette),
+                          ],
                         ],
                       ),
                     ),
@@ -340,28 +340,60 @@ class MushafSettingsDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildGharibFilterChip(AppPalette palette) {
-    return FilterChip(
-      label: Text(
-        'غريب القرآن',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: showGharib ? FontWeight.w700 : FontWeight.w500,
-          color: showGharib ? Colors.white : palette.ink,
+  Widget _buildGharibToggleRow(AppPalette palette) {
+    final swatch = GharibRepository.swatchColor;
+    return Material(
+      color: showGharib ? swatch.withValues(alpha: 0.08) : palette.cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: showGharib
+              ? swatch.withValues(alpha: 0.45)
+              : palette.borderSubtle,
         ),
       ),
-      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-      selected: showGharib,
-      selectedColor: GharibRepository.swatchColor,
-      backgroundColor: palette.cardBg,
-      showCheckmark: false,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-      side: BorderSide(
-        color: showGharib ? GharibRepository.swatchColor : palette.borderSubtle,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onToggleGharib,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: swatch,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'غريب القرآن',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: showGharib ? FontWeight.w700 : FontWeight.w500,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 24,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: Switch.adaptive(
+                    value: showGharib,
+                    activeTrackColor: swatch,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (_) => onToggleGharib?.call(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      onSelected: (_) => onToggleGharib?.call(),
     );
   }
 }
