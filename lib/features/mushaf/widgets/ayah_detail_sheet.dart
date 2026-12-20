@@ -4,7 +4,9 @@ import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme_controller.dart';
 import '../../../core/widgets/sheet_handle.dart';
+import '../models/word_selection_mode.dart';
 import '../../memorization/models/memorization_observation.dart';
 import '../../memorization/utils/observation_text_helper.dart';
 import '../../memorization/widgets/observation_action_sheet.dart';
@@ -250,11 +252,16 @@ class _AyahObservationsTab extends StatelessWidget {
             .toList();
 
         if (ayahObservations.isEmpty) {
+          final isLongPress =
+              AppThemeController.maybeOf(context)?.wordSelectionMode ==
+                  WordSelectionMode.longPress;
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل موضع.',
+                isLongPress
+                    ? 'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط مطولاً واسحب على الكلمات لتسجيل موضع.'
+                    : 'لا توجد مواضع إحكام مسجلة في هذه الآية.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل موضع.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.of(context).mutedInk,

@@ -14,6 +14,7 @@ import '../../memorization/models/observation_display_mode.dart';
 import '../../memorization/widgets/mutashabihat_link_sheet.dart';
 import '../../memorization/widgets/observation_picker_sheet.dart';
 import '../data/gharib_repository.dart';
+import '../models/word_selection_mode.dart';
 import '../utils/mushaf_overlay_calculator.dart';
 import '../utils/mushaf_word_hit_tester.dart';
 import '../utils/qcf_page_span_builder.dart';
@@ -63,6 +64,7 @@ class MushafPage extends StatefulWidget {
   final ValueChanged<({int pageNumber, int surah, int verse})>?
       onSelectAyahTarget;
   final ValueChanged<bool>? onSelectionActiveChanged;
+  final WordSelectionMode selectionMode;
 
   const MushafPage({
     super.key,
@@ -84,6 +86,7 @@ class MushafPage extends StatefulWidget {
     this.onFindOverlappingObservation,
     this.onSelectAyahTarget,
     this.onSelectionActiveChanged,
+    this.selectionMode = WordSelectionMode.tapHandles,
   });
 
   @override
@@ -193,6 +196,9 @@ class MushafPageState extends State<MushafPage> {
       if (_selection != null) {
         _updateSelection(null);
       }
+    } else if (oldWidget.selectionMode != widget.selectionMode &&
+        _selection != null) {
+      _updateSelection(null);
     }
 
     if (pageChanged ||
@@ -488,6 +494,7 @@ class MushafPageState extends State<MushafPage> {
   }
 
   void _updateSelection(WordSelectionRange? next) {
+    final isTapMode = widget.selectionMode == WordSelectionMode.tapHandles;
     final wasActive = _selection != null;
     _selection = next;
     if (next == null) {
@@ -499,7 +506,7 @@ class MushafPageState extends State<MushafPage> {
       if (_selectionLayout != null) {
         setState(() => _selectionLayout = null);
       }
-      if (wasActive) {
+      if (wasActive && isTapMode) {
         widget.onSelectionActiveChanged?.call(false);
       }
       return;
@@ -509,6 +516,14 @@ class MushafPageState extends State<MushafPage> {
       textKey: _textKey,
       entries: _wordEntries,
     );
+    if (!isTapMode) {
+      _selectionRectsNotifier.value = [
+        for (final box in boxes)
+          if (next.contains(box.position)) box.rect,
+      ];
+      return;
+    }
+
     final selectedBoxes = <WordHitBox>[
       for (final box in boxes)
         if (next.contains(box.position)) box,
@@ -620,7 +635,7 @@ class MushafPageState extends State<MushafPage> {
     await widget.onIncrementRepeat?.call(overlapping);
   }
 
-  Future<void> _openNotePickerForSelection() async {
+  Future<void> _pickObservationForSelection() async {
     final sel = _selection;
     if (sel == null) return;
     final overlapping = _findOverlappingForSelection(sel);
@@ -650,6 +665,41 @@ class MushafPageState extends State<MushafPage> {
     );
     if (result.type == ObservationType.mutashabihat && mounted) {
       await _offerGroupLinkForCreated(created, sel.start, sel.end);
+    }
+  }
+
+  void _onLongPressStart(LongPressStartDetails details) {
+    final word = _hitTester.hitTest(
+      textKey: _textKey,
+      entries: _wordEntries,
+      globalPosition: details.globalPosition,
+    );
+    if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
+    HapticFeedback.selectionClick();
+    _updateSelection(WordSelectionRange.single(word));
+  }
+
+  void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
+    final sel = _selection;
+    if (sel == null) return;
+    final word = _hitTester.hitTest(
+      textKey: _textKey,
+      entries: _wordEntries,
+      globalPosition: details.globalPosition,
+    );
+    if (word != null &&
+        word != sel.focus &&
+        _isAyahRevealed(word.surah, word.verse)) {
+      _updateSelection(sel.extendTo(word));
+    }
+  }
+
+  Future<void> _onLongPressEnd(LongPressEndDetails details) =>
+      _pickObservationForSelection();
+
+  void _onLongPressCancel() {
+    if (_selection != null) {
+      _updateSelection(null);
     }
   }
 
@@ -758,7 +808,9 @@ class MushafPageState extends State<MushafPage> {
 
   Future<void> _onTapUp(TapUpDetails details) async {
     if (_selection != null) {
-      _updateSelection(null);
+      if (widget.selectionMode == WordSelectionMode.tapHandles) {
+        _updateSelection(null);
+      }
       return;
     }
 
@@ -785,6 +837,8 @@ class MushafPageState extends State<MushafPage> {
       }
       return;
     }
+
+    if (widget.selectionMode != WordSelectionMode.tapHandles) return;
 
     final word = _hitTester.hitTestWordExact(
       textKey: _textKey,
@@ -868,11 +922,13 @@ class MushafPageState extends State<MushafPage> {
       );
     }
 
+    final isTapMode = widget.selectionMode == WordSelectionMode.tapHandles;
     final selectionLayout = _selectionLayout;
     final activeSelection = _selection;
-    final overlapping = activeSelection != null && !_isDraggingHandle
-        ? _findOverlappingForSelection(activeSelection)
-        : null;
+    final overlapping =
+        isTapMode && activeSelection != null && !_isDraggingHandle
+            ? _findOverlappingForSelection(activeSelection)
+            : null;
 
     return Scrollbar(
       controller: _verticalScrollController,
@@ -885,6 +941,10 @@ class MushafPageState extends State<MushafPage> {
             GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTapUp: _onTapUp,
+              onLongPressStart: isTapMode ? null : _onLongPressStart,
+              onLongPressMoveUpdate: isTapMode ? null : _onLongPressMoveUpdate,
+              onLongPressEnd: isTapMode ? null : _onLongPressEnd,
+              onLongPressCancel: isTapMode ? null : _onLongPressCancel,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: screenSize.height),
                 child: SizedBox(
@@ -904,7 +964,7 @@ class MushafPageState extends State<MushafPage> {
                 ),
               ),
             ),
-            if (activeSelection != null && selectionLayout != null)
+            if (isTapMode && activeSelection != null && selectionLayout != null)
               Positioned.fill(
                 child: MushafSelectionOverlay(
                   startRect: selectionLayout.startRect,
@@ -922,7 +982,7 @@ class MushafPageState extends State<MushafPage> {
                   onRepeatExisting: overlapping != null
                       ? () => _repeatOverlappingSelection(overlapping)
                       : () {},
-                  onOpenNoteSheet: _openNotePickerForSelection,
+                  onOpenNoteSheet: _pickObservationForSelection,
                 ),
               ),
           ],

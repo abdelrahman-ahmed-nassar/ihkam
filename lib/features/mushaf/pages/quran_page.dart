@@ -18,6 +18,7 @@ import '../../memorization/widgets/session_sheets.dart';
 import '../controllers/mushaf_observation_controller.dart';
 import '../data/bookmark_repository.dart';
 import '../data/gharib_repository.dart';
+import '../models/word_selection_mode.dart';
 import '../utils/qcf_page_span_builder.dart';
 import '../widgets/ayah_detail_sheet.dart';
 import '../widgets/index_sheet/quran_index_sheet.dart';
@@ -402,6 +403,8 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       _tourOverlayEntry?.remove();
       _tourOverlayEntry = null;
     }
+    final selectionMode =
+        _themeController?.wordSelectionMode ?? WordSelectionMode.tapHandles;
     _tourOverlayEntry = MushafProductTour.show(
       context: context,
       onComplete: () => _tourOverlayEntry = null,
@@ -410,6 +413,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
         menuKey: _tourMenuKey,
         bookmarkKey: _tourBookmarkKey,
         mushafBodyKey: _tourMushafBodyKey,
+        selectionMode: selectionMode,
         ayahNumberRectResolver: () =>
             _pageKeys[_currentPage]?.currentState?.findTourAyahNumberGlobalRect(),
         wordPhraseRectResolver: () =>
@@ -469,6 +473,10 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final selectionMode =
+        _themeController?.wordSelectionMode ?? WordSelectionMode.tapHandles;
+    final lockPageSwipe =
+        selectionMode == WordSelectionMode.tapHandles && _hasActiveSelection;
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: palette.paperBg,
@@ -576,7 +584,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                       child: PageView.builder(
                         controller: _pageController,
                         allowImplicitScrolling: true,
-                        physics: _hasActiveSelection
+                        physics: lockPageSwipe
                             ? const NeverScrollableScrollPhysics()
                             : null,
                         itemCount: totalPagesCount,
@@ -607,6 +615,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                             theme: qcfTheme,
                             observations: _controller.observationsForPage(page),
                             displayMode: _controller.displayMode,
+                            selectionMode: selectionMode,
                             showGharib: _controller.showGharib,
                             maskUnrevealedAyahs: _controller.isSelfTestActive,
                             revealedGlobalAyahs:

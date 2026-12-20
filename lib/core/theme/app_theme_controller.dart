@@ -1,31 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/mushaf/models/word_selection_mode.dart';
 import '../accounts/account_preferences.dart';
 import 'app_colors.dart';
 
-/// Manages the active [AppThemeStyle], Night Mode, and reading screen-awake
-/// preference, persisted in [SharedPreferences].
+/// Manages the active [AppThemeStyle], Night Mode, and reading preferences
+/// ([keepScreenOn], [wordSelectionMode]), persisted in [SharedPreferences].
 class AppThemeController extends ChangeNotifier {
   static const themeStyleKey = AccountPreferences.themeStyleKey;
   static const nightModeKey = AccountPreferences.nightModeKey;
   static const keepScreenOnKey = 'app_keep_screen_on';
+  static const wordSelectionModeKey = 'app_word_selection_mode';
 
   AppThemeStyle _style;
   bool _isNightMode;
   bool _keepScreenOn;
+  WordSelectionMode _wordSelectionMode;
 
   AppThemeController({
     AppThemeStyle initialStyle = AppThemeStyle.parchment,
     bool initialNightMode = false,
     bool initialKeepScreenOn = true,
+    WordSelectionMode initialWordSelectionMode = WordSelectionMode.tapHandles,
   })  : _style = initialStyle,
         _isNightMode = initialNightMode,
-        _keepScreenOn = initialKeepScreenOn;
+        _keepScreenOn = initialKeepScreenOn,
+        _wordSelectionMode = initialWordSelectionMode;
 
   AppThemeStyle get style => _style;
   bool get isNightMode => _isNightMode;
   bool get keepScreenOn => _keepScreenOn;
+  WordSelectionMode get wordSelectionMode => _wordSelectionMode;
 
   AppPalette get palette => AppPalette.resolve(
         style: _style,
@@ -41,10 +47,14 @@ class AppThemeController extends ChangeNotifier {
     final isNightMode =
         p.getBool(AccountPreferences.scopedKey(nightModeKey)) ?? false;
     final keepScreenOn = p.getBool(keepScreenOnKey) ?? true;
+    final wordSelectionMode = WordSelectionMode.fromKey(
+      p.getString(wordSelectionModeKey),
+    );
     return AppThemeController(
       initialStyle: style,
       initialNightMode: isNightMode,
       initialKeepScreenOn: keepScreenOn,
+      initialWordSelectionMode: wordSelectionMode,
     );
   }
 
@@ -88,6 +98,14 @@ class AppThemeController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(keepScreenOnKey, enabled);
+  }
+
+  Future<void> setWordSelectionMode(WordSelectionMode mode) async {
+    if (_wordSelectionMode == mode) return;
+    _wordSelectionMode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(wordSelectionModeKey, mode.key);
   }
 
   static AppThemeController? maybeOf(BuildContext context) {

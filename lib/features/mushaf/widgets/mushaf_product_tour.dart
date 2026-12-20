@@ -5,6 +5,7 @@ import 'package:qcf_quran/qcf_quran.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../models/word_selection_mode.dart';
 
 /// A single step in the [MushafProductTour] spotlight walkthrough.
 class TourStep {
@@ -56,6 +57,7 @@ class MushafProductTour {
     required GlobalKey menuKey,
     required GlobalKey bookmarkKey,
     required GlobalKey mushafBodyKey,
+    WordSelectionMode selectionMode = WordSelectionMode.tapHandles,
     Rect? Function()? ayahNumberRectResolver,
     Rect? Function()? wordPhraseRectResolver,
   }) =>
@@ -102,8 +104,9 @@ class MushafProductTour {
           targetKey: mushafBodyKey,
           icon: Icons.gesture_rounded,
           title: 'تسجيل موضع إحكام',
-          description:
-              'اضغط على أي كلمة لتحديدها وسحب المقابض، ثم اختر نوع الموضع من الشريط العائم مباشرة.',
+          description: selectionMode == WordSelectionMode.tapHandles
+              ? 'اضغط على أي كلمة لتحديدها وسحب المقابض، ثم اختر نوع الموضع من الشريط العائم مباشرة.'
+              : 'اضغط مطولاً واسحب على الكلمات لتحديد موضع إحكام وتسجيل ملاحظتك لمتابعتها في المراجعة.',
           highlightCenterRegion: true,
           highlightRadius: 12,
           spotlightRectResolver: wordPhraseRectResolver,

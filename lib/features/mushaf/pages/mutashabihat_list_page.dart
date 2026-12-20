@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme_controller.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
+import '../models/word_selection_mode.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/pill_search_field.dart';
 import '../../../core/widgets/pill_segmented_control.dart';
@@ -227,7 +229,11 @@ class _MutashabihatListPageState extends State<MutashabihatListPage> {
                     child: filtered.isEmpty
                         ? AppEmptyState(
                             message: emptyPersonal
-                                ? 'لا توجد مواضع متشابهات مسجلة بعد.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل موضع «متشابهات».'
+                                ? (AppThemeController.maybeOf(context)
+                                            ?.wordSelectionMode ==
+                                        WordSelectionMode.longPress
+                                    ? 'لا توجد مواضع متشابهات مسجلة بعد.\nاضغط مطولاً على الكلمات في المصحف لتسجيل موضع «متشابهات».'
+                                    : 'لا توجد مواضع متشابهات مسجلة بعد.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل موضع «متشابهات».')
                                 : 'لا توجد متشابهات مطابقة.',
                           )
                         : ListView.separated(

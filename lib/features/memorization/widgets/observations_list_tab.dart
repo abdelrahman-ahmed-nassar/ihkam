@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme_controller.dart';
 import '../../../core/utils/arabic_search.dart';
+import '../../mushaf/models/word_selection_mode.dart';
 import '../models/memorization_observation.dart';
 import '../utils/observation_text_helper.dart';
 import 'observation_filter_bar.dart';
@@ -111,7 +113,11 @@ class ObservationsListTab extends StatelessWidget {
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       observations.isEmpty
-                          ? 'لا توجد مواضع محفوظة بعد.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل خطأ أو ملاحظة.'
+                          ? (AppThemeController.maybeOf(context)
+                                      ?.wordSelectionMode ==
+                                  WordSelectionMode.longPress
+                              ? 'لا توجد مواضع محفوظة بعد.\nاضغط مطولاً واسحب على الكلمات لتسجيل خطأ أو ملاحظة.'
+                              : 'لا توجد مواضع محفوظة بعد.\nاضغط على أي كلمة في المصحف لتحديدها وتسجيل خطأ أو ملاحظة.')
                           : 'لا توجد نتائج مطابقة للتصفية الحالية.',
                       textAlign: TextAlign.center,
                       style: TextStyle(

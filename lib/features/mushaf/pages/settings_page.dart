@@ -4,6 +4,7 @@ import 'package:qcf_quran/qcf_quran.dart';
 import '../../../core/quran/qcf_text_helper.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_controller.dart';
+import '../models/word_selection_mode.dart';
 
 /// General application settings page, organized into sections starting with
 /// Appearance (`المظهر`).
@@ -209,7 +210,110 @@ class _ReadingSection extends StatelessWidget {
             onChanged: controller.setKeepScreenOn,
           ),
         ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            'طريقة تحديد الكلمات',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.mutedInk,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Material(
+          color: palette.cardBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: palette.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < WordSelectionMode.values.length; i++) ...[
+                if (i > 0)
+                  Divider(color: palette.borderSubtle, height: 1, indent: 16, endIndent: 16),
+                _WordSelectionOptionTile(
+                  palette: palette,
+                  mode: WordSelectionMode.values[i],
+                  selected:
+                      controller.wordSelectionMode == WordSelectionMode.values[i],
+                  onTap: () =>
+                      controller.setWordSelectionMode(WordSelectionMode.values[i]),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _WordSelectionOptionTile extends StatelessWidget {
+  final AppPalette palette;
+  final WordSelectionMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WordSelectionOptionTile({
+    required this.palette,
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              mode == WordSelectionMode.tapHandles
+                  ? Icons.touch_app_outlined
+                  : Icons.pan_tool_alt_outlined,
+              color: selected ? palette.accentGreen : palette.ink,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    mode.labelAr,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: palette.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    mode.descriptionAr,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.mutedInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? palette.accentGreen : palette.mutedInk,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
