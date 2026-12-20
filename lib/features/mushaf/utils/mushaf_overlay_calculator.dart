@@ -99,4 +99,54 @@ abstract final class MushafOverlayCalculator {
     }
     return segments;
   }
+
+  /// Computes merged per-line rounded highlight boxes for all words and the
+  /// verse-end marker belonging to `(surah, verse)`.
+  static List<RRect> computeAyahHighlightRRects({
+    required List<WordHitBox> wordBoxes,
+    required List<WordHitBox> verseEndBoxes,
+    required int surah,
+    required int verse,
+  }) {
+    final ayahBoxes = <Rect>[
+      for (final b in wordBoxes)
+        if (b.position.surah == surah && b.position.verse == verse) b.rect,
+      for (final b in verseEndBoxes)
+        if (b.position.surah == surah && b.position.verse == verse) b.rect,
+    ];
+    if (ayahBoxes.isEmpty) return const [];
+
+    ayahBoxes.sort((a, b) {
+      final dy = a.center.dy - b.center.dy;
+      if (dy.abs() > 8.0) return dy.compareTo(0);
+      return a.left.compareTo(b.left);
+    });
+
+    final lineRects = <Rect>[];
+    for (final rect in ayahBoxes) {
+      if (lineRects.isNotEmpty) {
+        final prev = lineRects.last;
+        final sameLine = (prev.center.dy - rect.center.dy).abs() <
+            (prev.height * 0.5).clamp(6.0, 24.0);
+        if (sameLine) {
+          lineRects[lineRects.length - 1] = prev.expandToInclude(rect);
+          continue;
+        }
+      }
+      lineRects.add(rect);
+    }
+
+    return [
+      for (final r in lineRects)
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            r.left - 3.0,
+            r.top + r.height * 0.10,
+            r.right + 3.0,
+            r.bottom - r.height * 0.06,
+          ),
+          const Radius.circular(6),
+        ),
+    ];
+  }
 }

@@ -73,6 +73,9 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   bool _hasActiveSelection = false;
   final ValueNotifier<Set<int>> _bookmarkedPagesNotifier =
       ValueNotifier(const {});
+  final ValueNotifier<({int pageNumber, int surah, int verse, int token})?>
+      _highlightedAyahNotifier = ValueNotifier(null);
+  int _highlightToken = 0;
   AppThemeController? _themeController;
   QcfThemeData? _cachedQcfTheme;
   AppPalette? _cachedQcfPalette;
@@ -191,6 +194,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     _tourOverlayEntry = null;
     _currentPageNotifier.dispose();
     _bookmarkedPagesNotifier.dispose();
+    _highlightedAyahNotifier.dispose();
     _controller.dispose();
     _pageController.dispose();
     super.dispose();
@@ -259,51 +263,63 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     );
   }
 
+  void _jumpToPage(int pageNumber) {
+    final targetPage = QuranPage.clampPage(pageNumber);
+    if (targetPage != _currentPage) {
+      _pageController.jumpToPage(targetPage - 1);
+    }
+  }
+
+  void _jumpToAyahTarget(
+    ({int pageNumber, int surah, int verse}) target,
+  ) {
+    final targetPage = QuranPage.clampPage(target.pageNumber);
+    _highlightedAyahNotifier.value = (
+      pageNumber: targetPage,
+      surah: target.surah,
+      verse: target.verse,
+      token: ++_highlightToken,
+    );
+    _jumpToPage(targetPage);
+  }
+
   Future<void> _jumpAndOpenAyahSheet({
     required int pageNumber,
     required int surah,
     required int verse,
     required int initialTabIndex,
   }) async {
-    var current = (pageNumber: pageNumber, surah: surah, verse: verse);
-    var tabIndex = initialTabIndex;
+    final targetPage = QuranPage.clampPage(pageNumber);
+    _jumpToPage(targetPage);
+    await _controller.loadPage(targetPage);
+    if (!mounted) return;
 
-    while (mounted) {
-      final targetPage = QuranPage.clampPage(current.pageNumber);
-      if (targetPage != _currentPage) {
-        _pageController.jumpToPage(targetPage - 1);
-      }
-      await _controller.loadPage(targetPage);
-      if (!mounted) return;
-
-      final obsNotifier = ValueNotifier(
-        _controller.observationsForPage(targetPage),
-      );
-      void syncObs() {
-        obsNotifier.value = _controller.observationsForPage(targetPage);
-      }
-
-      _controller.addListener(syncObs);
-      ({int pageNumber, int surah, int verse})? next;
-      try {
-        next = await showAyahDetailSheet(
-          context: context,
-          pageNumber: targetPage,
-          surah: current.surah,
-          verse: current.verse,
-          initialTabIndex: tabIndex,
-          observationsListenable: obsNotifier,
-          onUpdateObservation: _controller.updateObservation,
-          onDeleteObservation: _controller.deleteObservation,
-        );
-      } finally {
-        _controller.removeListener(syncObs);
-        obsNotifier.dispose();
-      }
-      if (next == null) break;
-      current = next;
-      tabIndex = 2;
+    final obsNotifier = ValueNotifier(
+      _controller.observationsForPage(targetPage),
+    );
+    void syncObs() {
+      obsNotifier.value = _controller.observationsForPage(targetPage);
     }
+
+    _controller.addListener(syncObs);
+    ({int pageNumber, int surah, int verse})? next;
+    try {
+      next = await showAyahDetailSheet(
+        context: context,
+        pageNumber: targetPage,
+        surah: surah,
+        verse: verse,
+        initialTabIndex: initialTabIndex,
+        observationsListenable: obsNotifier,
+        onUpdateObservation: _controller.updateObservation,
+        onDeleteObservation: _controller.deleteObservation,
+      );
+    } finally {
+      _controller.removeListener(syncObs);
+      obsNotifier.dispose();
+    }
+    if (!mounted || next == null) return;
+    _jumpToAyahTarget(next);
   }
 
   Future<void> _openFlashcards() =>
@@ -593,6 +609,11 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                           if (_hasActiveSelection) {
                             setState(() => _hasActiveSelection = false);
                           }
+                          final currentHighlight = _highlightedAyahNotifier.value;
+                          if (currentHighlight != null &&
+                              currentHighlight.pageNumber != page) {
+                            _highlightedAyahNotifier.value = null;
+                          }
                           _currentPageNotifier.value = page;
                           _pendingSettledPage = page;
                           if (!_isPageScrolling) {
@@ -606,52 +627,71 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                           GlobalKey<MushafPageState>.new,
                         );
                         return ListenableBuilder(
-                          listenable: _controller.pageListenable(page),
-                          builder: (context, _) => MushafPage(
-                            key: pageKey,
-                            pageNumber: page,
-                            sp: 1.sp,
-                            h: 1.h,
-                            theme: qcfTheme,
-                            observations: _controller.observationsForPage(page),
-                            displayMode: _controller.displayMode,
-                            selectionMode: selectionMode,
-                            showGharib: _controller.showGharib,
-                            maskUnrevealedAyahs: _controller.isSelfTestActive,
-                            revealedGlobalAyahs:
-                                _controller.revealedGlobalAyahs,
-                            onCreateObservation: (a, b, type, note) =>
-                                _controller.createObservation(
-                                  page,
-                                  a,
-                                  b,
-                                  type,
-                                  note,
-                                ),
-                            onUpdateObservation: _controller.updateObservation,
-                            onDeleteObservation: _controller.deleteObservation,
-                            onIncrementRepeat: _controller.incrementRepeatCount,
-                            onSetMastered: _controller.setMastered,
-                            onFindOverlappingObservation: (a, b) =>
-                                _controller.findOverlappingObservation(
-                                  page,
-                                  a,
-                                  b,
-                                ),
-                            onSelectAyahTarget: (target) =>
-                                _jumpAndOpenAyahSheet(
-                                  pageNumber: target.pageNumber,
-                                  surah: target.surah,
-                                  verse: target.verse,
-                                  initialTabIndex: 2,
-                                ),
-                            onSelectionActiveChanged: (active) {
-                              if (_hasActiveSelection == active || !mounted) {
-                                return;
-                              }
-                              setState(() => _hasActiveSelection = active);
-                            },
-                          ),
+                          listenable: Listenable.merge([
+                            _controller.pageListenable(page),
+                            _highlightedAyahNotifier,
+                          ]),
+                          builder: (context, _) {
+                            final highlight = _highlightedAyahNotifier.value;
+                            final pageHighlight =
+                                highlight != null && highlight.pageNumber == page
+                                    ? (
+                                        surah: highlight.surah,
+                                        verse: highlight.verse,
+                                        token: highlight.token,
+                                      )
+                                    : null;
+                            return MushafPage(
+                              key: pageKey,
+                              pageNumber: page,
+                              sp: 1.sp,
+                              h: 1.h,
+                              theme: qcfTheme,
+                              observations:
+                                  _controller.observationsForPage(page),
+                              displayMode: _controller.displayMode,
+                              selectionMode: selectionMode,
+                              showGharib: _controller.showGharib,
+                              maskUnrevealedAyahs: _controller.isSelfTestActive,
+                              revealedGlobalAyahs:
+                                  _controller.revealedGlobalAyahs,
+                              highlightedAyah: pageHighlight,
+                              onAyahHighlightCompleted: (token) {
+                                if (_highlightedAyahNotifier.value?.token ==
+                                    token) {
+                                  _highlightedAyahNotifier.value = null;
+                                }
+                              },
+                              onCreateObservation: (a, b, type, note) =>
+                                  _controller.createObservation(
+                                    page,
+                                    a,
+                                    b,
+                                    type,
+                                    note,
+                                  ),
+                              onUpdateObservation:
+                                  _controller.updateObservation,
+                              onDeleteObservation:
+                                  _controller.deleteObservation,
+                              onIncrementRepeat:
+                                  _controller.incrementRepeatCount,
+                              onSetMastered: _controller.setMastered,
+                              onFindOverlappingObservation: (a, b) =>
+                                  _controller.findOverlappingObservation(
+                                    page,
+                                    a,
+                                    b,
+                                  ),
+                              onSelectAyahTarget: _jumpToAyahTarget,
+                              onSelectionActiveChanged: (active) {
+                                if (_hasActiveSelection == active || !mounted) {
+                                  return;
+                                }
+                                setState(() => _hasActiveSelection = active);
+                              },
+                            );
+                          },
                         );
                       },
                     ),

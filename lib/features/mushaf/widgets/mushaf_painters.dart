@@ -109,3 +109,36 @@ class MushafDottedUnderlinePainter extends CustomPainter {
   bool shouldRepaint(covariant MushafDottedUnderlinePainter oldDelegate) =>
       oldDelegate.segmentsListenable != segmentsListenable;
 }
+
+/// Paints a temporary fading highlight behind the lines of a navigated-to ayah.
+class MushafAyahHighlightPainter extends CustomPainter {
+  final ValueListenable<List<RRect>> rectsListenable;
+  final Animation<double> opacity;
+  final Color color;
+
+  MushafAyahHighlightPainter({
+    required this.rectsListenable,
+    required this.opacity,
+    required this.color,
+  }) : super(repaint: Listenable.merge([rectsListenable, opacity]));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rects = rectsListenable.value;
+    final alpha = opacity.value;
+    if (rects.isEmpty || alpha <= 0) return;
+
+    final paint = Paint()
+      ..color = color.withValues(alpha: color.a * alpha)
+      ..style = PaintingStyle.fill;
+    for (final rrect in rects) {
+      canvas.drawRRect(rrect, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant MushafAyahHighlightPainter oldDelegate) =>
+      oldDelegate.rectsListenable != rectsListenable ||
+      oldDelegate.opacity != opacity ||
+      oldDelegate.color != color;
+}

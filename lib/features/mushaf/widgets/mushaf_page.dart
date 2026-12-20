@@ -63,6 +63,8 @@ class MushafPage extends StatefulWidget {
   )? onFindOverlappingObservation;
   final ValueChanged<({int pageNumber, int surah, int verse})>?
       onSelectAyahTarget;
+  final ({int surah, int verse, int token})? highlightedAyah;
+  final ValueChanged<int>? onAyahHighlightCompleted;
   final ValueChanged<bool>? onSelectionActiveChanged;
   final WordSelectionMode selectionMode;
 
@@ -85,6 +87,8 @@ class MushafPage extends StatefulWidget {
     this.onSetMastered,
     this.onFindOverlappingObservation,
     this.onSelectAyahTarget,
+    this.highlightedAyah,
+    this.onAyahHighlightCompleted,
     this.onSelectionActiveChanged,
     this.selectionMode = WordSelectionMode.tapHandles,
   });
@@ -95,7 +99,8 @@ class MushafPage extends StatefulWidget {
 
 /// State for [MushafPage], also exposing live word/ayah-number screen bounds
 /// for the interactive product tour.
-class MushafPageState extends State<MushafPage> {
+class MushafPageState extends State<MushafPage>
+    with SingleTickerProviderStateMixin {
   final GlobalKey _textKey = GlobalKey();
   final ScrollController _verticalScrollController = ScrollController();
   final MushafWordHitTester _hitTester = MushafWordHitTester();
@@ -112,6 +117,12 @@ class MushafPageState extends State<MushafPage> {
   final ValueNotifier<List<Rect>> _maskNotifier = ValueNotifier(const []);
   final ValueNotifier<List<Rect>> _selectionRectsNotifier =
       ValueNotifier(const []);
+  final ValueNotifier<List<RRect>> _ayahHighlightRectsNotifier =
+      ValueNotifier(const []);
+  late final AnimationController _ayahHighlightController;
+  late final Animation<double> _ayahHighlightOpacity;
+  int? _activeHighlightToken;
+  int? _lastCompletedHighlightToken;
   ({
     List<InlineSpan> spans,
     List<WordSpanEntry> wordEntries,
@@ -127,10 +138,44 @@ class MushafPageState extends State<MushafPage> {
     super.initState();
     _pageData = _buildPageData(widget.pageNumber);
     _observationsNotifier = ValueNotifier(widget.observations);
+    _ayahHighlightController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
+    _ayahHighlightOpacity = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 0.0, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 10,
+      ),
+      TweenSequenceItem(
+        tween: ConstantTween(1.0),
+        weight: 55,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 35,
+      ),
+    ]).animate(_ayahHighlightController);
+    _ayahHighlightController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        final finishedToken = _activeHighlightToken;
+        _ayahHighlightRectsNotifier.value = const [];
+        _activeHighlightToken = null;
+        _lastCompletedHighlightToken = finishedToken;
+        if (finishedToken != null) {
+          widget.onAyahHighlightCompleted?.call(finishedToken);
+        }
+      }
+    });
     if (widget.showGharib) {
       _loadGharibForPage();
     }
     _scheduleOverlayUpdate();
+    if (widget.highlightedAyah != null) {
+      _scheduleAyahHighlight(widget.highlightedAyah!);
+    }
   }
 
   @override
@@ -141,6 +186,8 @@ class MushafPageState extends State<MushafPage> {
         WidgetsBinding.instance.addPostFrameCallback((_) => notify(false));
       }
     }
+    _ayahHighlightController.dispose();
+    _ayahHighlightRectsNotifier.dispose();
     _verticalScrollController.dispose();
     _observationsNotifier.dispose();
     _underlineNotifier.dispose();
@@ -177,6 +224,7 @@ class MushafPageState extends State<MushafPage> {
     if (pageChanged) {
       _pageData = _buildPageData(widget.pageNumber);
       _updateSelection(null);
+      _clearAyahHighlight();
       _hitTester.invalidate();
       _gharibGlyphRanges = const {};
       if (widget.showGharib) {
@@ -228,6 +276,85 @@ class MushafPageState extends State<MushafPage> {
         layoutChanged) {
       _scheduleOverlayUpdate();
     }
+
+    final nextHighlight = widget.highlightedAyah;
+    if (nextHighlight != null &&
+        nextHighlight.token != _activeHighlightToken &&
+        nextHighlight.token != _lastCompletedHighlightToken) {
+      _scheduleAyahHighlight(nextHighlight);
+    } else if (nextHighlight == null && _activeHighlightToken != null) {
+      _clearAyahHighlight();
+    }
+  }
+
+  void _clearAyahHighlight() {
+    _activeHighlightToken = null;
+    _ayahHighlightController.stop();
+    if (_ayahHighlightRectsNotifier.value.isNotEmpty) {
+      _ayahHighlightRectsNotifier.value = const [];
+    }
+  }
+
+  void _scheduleAyahHighlight(
+    ({int surah, int verse, int token}) target,
+  ) {
+    _activeHighlightToken = target.token;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _activeHighlightToken != target.token) return;
+      final wordBoxes = _hitTester.getWordBoxes(
+        textKey: _textKey,
+        entries: _wordEntries,
+      );
+      final verseEndBoxes = _hitTester.getVerseEndBoxes(
+        textKey: _textKey,
+        entries: _verseEndEntries,
+      );
+      final rrects = MushafOverlayCalculator.computeAyahHighlightRRects(
+        wordBoxes: wordBoxes,
+        verseEndBoxes: verseEndBoxes,
+        surah: target.surah,
+        verse: target.verse,
+      );
+      if (rrects.isEmpty) {
+        _clearAyahHighlight();
+        _lastCompletedHighlightToken = target.token;
+        widget.onAyahHighlightCompleted?.call(target.token);
+        return;
+      }
+      _scrollAyahIntoViewIfNeeded(rrects);
+      _ayahHighlightRectsNotifier.value = rrects;
+      _ayahHighlightController.forward(from: 0.0);
+    });
+  }
+
+  void _scrollAyahIntoViewIfNeeded(List<RRect> rrects) {
+    if (!_verticalScrollController.hasClients) return;
+    final position = _verticalScrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+
+    var minTop = rrects.first.top;
+    var maxBottom = rrects.first.bottom;
+    for (var i = 1; i < rrects.length; i++) {
+      if (rrects[i].top < minTop) minTop = rrects[i].top;
+      if (rrects[i].bottom > maxBottom) maxBottom = rrects[i].bottom;
+    }
+
+    final pageBox = context.findRenderObject() as RenderBox?;
+    final globalMid = _hitTester.localRectToGlobal(
+      textKey: _textKey,
+      localRect: Rect.fromLTRB(0, minTop, 1, maxBottom),
+    );
+    if (pageBox == null || globalMid == null) return;
+
+    final viewportTop = pageBox.localToGlobal(Offset.zero).dy;
+    final ayahYInScroll = (globalMid.center.dy - viewportTop) + position.pixels;
+    final targetOffset = (ayahYInScroll - position.viewportDimension * 0.5)
+        .clamp(0.0, position.maxScrollExtent);
+    _verticalScrollController.animateTo(
+      targetOffset,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _loadGharibForPage() async {
@@ -951,14 +1078,21 @@ class MushafPageState extends State<MushafPage> {
                   width: double.infinity,
                   child: RepaintBoundary(
                     child: CustomPaint(
-                      painter: MushafSelectionPainter(
-                        rectsListenable: _selectionRectsNotifier,
-                        color: Color.alphaBlend(
-                          palette.selectionTint,
-                          palette.paperBg,
-                        ),
+                      painter: MushafAyahHighlightPainter(
+                        rectsListenable: _ayahHighlightRectsNotifier,
+                        opacity: _ayahHighlightOpacity,
+                        color: palette.accentGreen.withValues(alpha: 0.25),
                       ),
-                      child: pageContent,
+                      child: CustomPaint(
+                        painter: MushafSelectionPainter(
+                          rectsListenable: _selectionRectsNotifier,
+                          color: Color.alphaBlend(
+                            palette.selectionTint,
+                            palette.paperBg,
+                          ),
+                        ),
+                        child: pageContent,
+                      ),
                     ),
                   ),
                 ),
