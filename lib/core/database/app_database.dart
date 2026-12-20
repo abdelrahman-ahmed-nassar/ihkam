@@ -1,12 +1,10 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-import '../quran/quran_metadata.dart';
-
 /// Central SQLite connection manager and schema lifecycle for the app.
 class AppDatabase {
   static const dbName = 'ihkam.db';
-  static const dbVersion = 12;
+  static const dbVersion = 1;
   static const tableObservations = 'observations';
   static const tableMutashabihatGroups = 'mutashabihat_groups';
   static const tableMutashabihatGroupItems = 'mutashabihat_group_items';
@@ -89,145 +87,11 @@ class AppDatabase {
           await _createBookmarksTable(db);
           await _createSessionTables(db);
         },
-        onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 2) {
-            await db.execute(
-              'CREATE INDEX IF NOT EXISTS idx_highlights_session '
-              'ON highlights(session_id)',
-            );
-          }
-          if (oldVersion < 3) {
-            await db.execute(
-              'ALTER TABLE highlights RENAME TO $tableObservations',
-            );
-            await db.execute('DROP INDEX IF EXISTS idx_highlights_page');
-            await db.execute('DROP INDEX IF EXISTS idx_highlights_session');
-            await db.execute(
-              'CREATE INDEX IF NOT EXISTS idx_observations_page '
-              'ON $tableObservations(page_number)',
-            );
-            await db.execute(
-              'CREATE INDEX IF NOT EXISTS idx_observations_session '
-              'ON $tableObservations(session_id)',
-            );
-          }
-          if (oldVersion < 4) {
-            await db.execute(
-              'ALTER TABLE $tableObservations '
-              'ADD COLUMN start_global_ayah INTEGER NOT NULL DEFAULT 1',
-            );
-            await db.execute(
-              'ALTER TABLE $tableObservations '
-              'ADD COLUMN end_global_ayah INTEGER NOT NULL DEFAULT 1',
-            );
-            final rows = await db.query(
-              tableObservations,
-              columns: [
-                'id',
-                'start_surah',
-                'start_verse',
-                'end_surah',
-                'end_verse',
-              ],
-            );
-            for (final row in rows) {
-              final startG = globalAyahId(
-                row['start_surah'] as int,
-                row['start_verse'] as int,
-              );
-              final endG = globalAyahId(
-                row['end_surah'] as int,
-                row['end_verse'] as int,
-              );
-              await db.update(
-                tableObservations,
-                {'start_global_ayah': startG, 'end_global_ayah': endG},
-                where: 'id = ?',
-                whereArgs: [row['id']],
-              );
-            }
-            await db.execute(
-              'CREATE INDEX IF NOT EXISTS idx_observations_global_ayah '
-              'ON $tableObservations(start_global_ayah, end_global_ayah)',
-            );
-          }
-          if (oldVersion < 5) {
-            await db.execute(
-              'CREATE INDEX IF NOT EXISTS idx_observations_surah '
-              'ON $tableObservations(start_surah)',
-            );
-          }
-          if (oldVersion < 6) {
-            await _createTadabburTable(db);
-          }
-          if (oldVersion < 7) {
-            await _createBookmarksTable(db);
-          }
-          if (oldVersion < 8) {
-            await _createMutashabihatGroupTables(db);
-          }
-          if (oldVersion < 9) {
-            await _ensureObservationLifecycleColumns(db);
-          }
-          if (oldVersion < 10) {
-            await _createSessionTables(db);
-          }
-          if (oldVersion < 11) {
-            await _dropLegacyObservationSessionColumn(db);
-          }
-          if (oldVersion < 12) {
-            await _ensureSessionModeColumn(db);
-          }
-        },
-        onOpen: (db) async {
-          await _ensureObservationLifecycleColumns(db);
-          await _createSessionTables(db);
-          await _dropLegacyObservationSessionColumn(db);
-          await _ensureSessionModeColumn(db);
-        },
       );
       _db = opened;
       return opened;
     } finally {
       _openingFuture = null;
-    }
-  }
-
-  Future<void> _ensureObservationLifecycleColumns(Database db) async {
-    final columns = await db.rawQuery('PRAGMA table_info($tableObservations)');
-    final names = {for (final c in columns) c['name'] as String};
-    if (!names.contains('repeat_count')) {
-      await db.execute(
-        'ALTER TABLE $tableObservations '
-        'ADD COLUMN repeat_count INTEGER NOT NULL DEFAULT 1',
-      );
-    }
-    if (!names.contains('is_mastered')) {
-      await db.execute(
-        'ALTER TABLE $tableObservations '
-        'ADD COLUMN is_mastered INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-  }
-
-  Future<void> _dropLegacyObservationSessionColumn(Database db) async {
-    await db.execute('DROP INDEX IF EXISTS idx_observations_session');
-    final columns = await db.rawQuery('PRAGMA table_info($tableObservations)');
-    final names = {for (final c in columns) c['name'] as String};
-    if (names.contains('session_id')) {
-      await db.execute(
-        'ALTER TABLE $tableObservations DROP COLUMN session_id',
-      );
-    }
-  }
-
-  Future<void> _ensureSessionModeColumn(Database db) async {
-    final columns = await db.rawQuery('PRAGMA table_info($tableSessions)');
-    final names = {for (final c in columns) c['name'] as String};
-    if (!names.contains('mode')) {
-      await db.execute(
-        "ALTER TABLE $tableSessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'partner'",
-      );
     }
   }
 
