@@ -130,6 +130,10 @@ class MushafPageState extends State<MushafPage>
   List<InlineSpan>? _cachedBuiltSpans;
   Size? _cachedScreenSize;
   AppPalette? _cachedPalette;
+  double? _cachedRawFontSize;
+  double? _cachedFitWidth;
+  TextScaler? _cachedTextScaler;
+  double? _cachedFittedFontSize;
   Map<String, List<WordIndexRange>> _gharibGlyphRanges = const {};
   int _gharibLoadToken = 0;
   int _topicsLoadToken = 0;
@@ -138,6 +142,7 @@ class MushafPageState extends State<MushafPage>
   void initState() {
     super.initState();
     _pageData = _buildPageData(widget.pageNumber);
+    PaintingBinding.instance.systemFonts.addListener(_onSystemFontsChanged);
     widget.highlightedAyahListenable?.addListener(_onHighlightListenableChanged);
     if (widget.showGharib) {
       _loadGharibForPage();
@@ -151,6 +156,7 @@ class MushafPageState extends State<MushafPage>
 
   @override
   void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_onSystemFontsChanged);
     widget.highlightedAyahListenable
         ?.removeListener(_onHighlightListenableChanged);
     if (_selection != null) {
@@ -210,6 +216,7 @@ class MushafPageState extends State<MushafPage>
 
     if (pageChanged) {
       _pageData = _buildPageData(widget.pageNumber);
+      _invalidateFittedFontSize();
       _updateSelection(null, notifyBuildSafe: true);
       _clearAyahHighlight();
       _hitTester.clearEntries();
@@ -229,6 +236,7 @@ class MushafPageState extends State<MushafPage>
         _gharibGlyphRanges = const {};
       }
     } else if (layoutChanged) {
+      _invalidateFittedFontSize();
       _hitTester.invalidate();
       if (_selection != null) {
         _updateSelection(null, notifyBuildSafe: true);
@@ -729,23 +737,122 @@ class MushafPageState extends State<MushafPage>
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  ({double fontSize, double lineHeightMultiplier}) _effectiveTextMetrics() {
+  void _invalidateFittedFontSize() {
+    _cachedRawFontSize = null;
+    _cachedFitWidth = null;
+    _cachedTextScaler = null;
+    _cachedFittedFontSize = null;
+  }
+
+  void _onSystemFontsChanged() {
+    _hitTester.invalidate();
+    if (!mounted || _cachedFittedFontSize == null) return;
+    final previous = _cachedFittedFontSize!;
+    final rawFontSize = _cachedRawFontSize;
+    final maxWidth = _cachedFitWidth;
+    final textScaler = _cachedTextScaler;
+    _cachedFittedFontSize = null;
+    if (rawFontSize != null && maxWidth != null && textScaler != null) {
+      final recomputed = _fitFontSizeForWidth(
+        rawFontSize: rawFontSize,
+        maxWidth: maxWidth,
+        textScaler: textScaler,
+      );
+      if ((recomputed - previous).abs() > 0.01) {
+        setState(() {});
+      }
+    }
+  }
+
+  ({double fontSize, double lineHeightMultiplier}) _effectiveTextMetrics({
+    required double contentWidth,
+    required TextScaler textScaler,
+  }) {
     final isPortrait =
         MediaQuery.orientationOf(context) == Orientation.portrait;
     final baseFontSize = (widget.pageNumber == 1 || widget.pageNumber == 2)
         ? 25.0
         : qcfBaseFontSize;
-    final fontSize = isPortrait
+    final rawFontSize = isPortrait
         ? baseFontSize * widget.sp
         : (widget.pageNumber == 1 || widget.pageNumber == 2)
             ? 20.0 * widget.sp
             : 18.0 * widget.sp;
+    final fontSize = _fitFontSizeForWidth(
+      rawFontSize: rawFontSize,
+      maxWidth: contentWidth,
+      textScaler: textScaler,
+    );
     final lineHeightMultiplier = isPortrait
         ? (widget.pageNumber == 1 || widget.pageNumber == 2)
             ? 2.2 * widget.h
             : widget.theme.verseHeight * widget.h
         : 4.0 * widget.h;
     return (fontSize: fontSize, lineHeightMultiplier: lineHeightMultiplier);
+  }
+
+  double _fitFontSizeForWidth({
+    required double rawFontSize,
+    required double maxWidth,
+    required TextScaler textScaler,
+  }) {
+    if (maxWidth <= 0 || _pageData.paragraphs.isEmpty) {
+      return rawFontSize;
+    }
+    if (_cachedRawFontSize == rawFontSize &&
+        _cachedFitWidth == maxWidth &&
+        _cachedTextScaler == textScaler &&
+        _cachedFittedFontSize != null) {
+      return _cachedFittedFontSize!;
+    }
+    final fitted = _computeFittedFontSize(
+      rawFontSize: rawFontSize,
+      maxWidth: maxWidth,
+      textScaler: textScaler,
+    );
+    _cachedRawFontSize = rawFontSize;
+    _cachedFitWidth = maxWidth;
+    _cachedTextScaler = textScaler;
+    _cachedFittedFontSize = fitted;
+    return fitted;
+  }
+
+  double _computeFittedFontSize({
+    required double rawFontSize,
+    required double maxWidth,
+    required TextScaler textScaler,
+  }) {
+    final style = TextStyle(
+      fontFamily: _pageData.pageFont,
+      package: 'qcf_quran',
+      fontSize: rawFontSize,
+      letterSpacing: widget.theme.letterSpacing,
+      wordSpacing: widget.theme.wordSpacing,
+    );
+    final painter = TextPainter(
+      locale: const Locale('ar'),
+      textDirection: TextDirection.rtl,
+      textScaler: textScaler,
+    );
+    // Ignore paragraphs where qcfData omitted '\n' between Mushaf lines
+    // (>31 em vs <=17.5 em for all single lines across the 604 pages).
+    final multiLineThreshold = rawFontSize * 24.0;
+    var widestSingleLine = 0.0;
+    for (final para in _pageData.paragraphs) {
+      painter.text = TextSpan(text: para, style: style);
+      painter.layout();
+      final w = painter.width;
+      if (w <= multiLineThreshold && w > widestSingleLine) {
+        widestSingleLine = w;
+      }
+    }
+    painter.dispose();
+
+    const safetyMargin = 1.5;
+    if (widestSingleLine <= maxWidth - safetyMargin || widestSingleLine <= 0) {
+      return rawFontSize;
+    }
+    return rawFontSize * ((maxWidth - safetyMargin) / widestSingleLine);
   }
 
   void _updateSelection(
@@ -1196,10 +1303,14 @@ class MushafPageState extends State<MushafPage>
     }
 
     final screenSize = MediaQuery.sizeOf(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     final palette = AppColors.of(context);
-    final textMetrics = _effectiveTextMetrics();
     final contentWidth =
         math.max(120.0, screenSize.width - widget.horizontalPadding * 2);
+    final textMetrics = _effectiveTextMetrics(
+      contentWidth: contentWidth,
+      textScaler: textScaler,
+    );
 
     if (_cachedBuiltSpans == null ||
         _cachedScreenSize != screenSize ||

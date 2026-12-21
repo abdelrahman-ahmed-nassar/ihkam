@@ -48,11 +48,13 @@ class QcfPageData {
   final int pageNumber;
   final String pageFont;
   final List<QcfPageVerse> verses;
+  final List<String> paragraphs;
 
   const QcfPageData({
     required this.pageNumber,
     required this.pageFont,
     required this.verses,
+    this.paragraphs = const [],
   });
 
   factory QcfPageData.forPage(int pageNumber) {
@@ -70,6 +72,14 @@ class QcfPageData {
     final ranges = getPageData(pageNumber);
     final pageFont = qcfPageFont(pageNumber);
     final verses = <QcfPageVerse>[];
+    final paragraphs = <String>[];
+    final paraBuffer = StringBuffer();
+    void flushParagraph() {
+      if (paraBuffer.isEmpty) return;
+      paragraphs.add(paraBuffer.toString());
+      paraBuffer.clear();
+    }
+
     final firstStart =
         ranges.isNotEmpty ? int.parse(ranges[0]['start'].toString()) : -1;
 
@@ -90,6 +100,10 @@ class QcfPageData {
         final qcfText = withoutNewline.isNotEmpty
             ? withoutNewline.substring(0, withoutNewline.length - 1)
             : '';
+        final showHeaderAndBasmala = v == start && v == 1;
+        if (showHeaderAndBasmala) {
+          flushParagraph();
+        }
         final isFirstVerseOnPage = r == ranges.first && v == firstStart;
         final tokens = <String>[
           for (final rune in qcfText.runes) String.fromCharCode(rune),
@@ -97,19 +111,28 @@ class QcfPageData {
         final plainBuffer = StringBuffer();
         var wordIdx = 0;
         for (final ch in tokens) {
-          plainBuffer.write(ch);
-          if (ch != '\n') {
-            wordIdx += 1;
-            if (isFirstVerseOnPage && wordIdx == 1) {
-              plainBuffer.write('\u200A');
-            }
+          if (ch == '\n') {
+            plainBuffer.write('\n');
+            flushParagraph();
+            continue;
           }
+          plainBuffer.write(ch);
+          paraBuffer.write(ch);
+          wordIdx += 1;
+          if (isFirstVerseOnPage && wordIdx == 1) {
+            plainBuffer.write('\u200A');
+            paraBuffer.write('\u200A');
+          }
+        }
+        paraBuffer.write(verseNumberQcf);
+        if (hasTrailingNewline) {
+          flushParagraph();
         }
         verses.add(
           QcfPageVerse(
             surah: surah,
             verse: v,
-            showHeaderAndBasmala: v == start && v == 1,
+            showHeaderAndBasmala: showHeaderAndBasmala,
             isFirstVerseOnPage: isFirstVerseOnPage,
             tokens: tokens,
             plainBodyText: plainBuffer.toString(),
@@ -119,11 +142,13 @@ class QcfPageData {
         );
       }
     }
+    flushParagraph();
 
     return QcfPageData(
       pageNumber: pageNumber,
       pageFont: pageFont,
       verses: verses,
+      paragraphs: paragraphs,
     );
   }
 }

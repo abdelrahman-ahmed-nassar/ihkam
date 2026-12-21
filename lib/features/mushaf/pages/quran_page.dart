@@ -592,7 +592,9 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                   final contentWidth =
                       (constraints.maxWidth - horizontalPadding * 2)
                           .clamp(120.0, double.infinity);
-                  final widthScale = contentWidth / 384.0;
+                  // Baseline matches qcf_quran's 392.73 dp design width; MushafPage
+                  // further auto-fits any denser line against contentWidth.
+                  final widthScale = contentWidth / 392.72727272727275;
                   final double sp;
                   if (!isPortrait || constraints.maxWidth < 600.0) {
                     sp = widthScale.clamp(0.60, 1.0);
