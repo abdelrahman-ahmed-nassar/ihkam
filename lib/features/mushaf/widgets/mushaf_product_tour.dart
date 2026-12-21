@@ -161,6 +161,9 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fadeController;
   int _currentIndex = 0;
+  Rect? _spotlightRect;
+  Size? _lastScreenSize;
+  bool _postFrameScheduled = false;
 
   @override
   void initState() {
@@ -169,6 +172,7 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
       vsync: this,
       duration: const Duration(milliseconds: 220),
     )..forward();
+    _scheduleSpotlightResolution();
   }
 
   @override
@@ -186,9 +190,42 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
     widget.onFinish();
   }
 
+  void _scheduleSpotlightResolution() {
+    if (_postFrameScheduled) return;
+    _postFrameScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _postFrameScheduled = false;
+      if (!mounted) return;
+      final screenSize = MediaQuery.sizeOf(context);
+      final resolved = _resolveSpotlightRect(
+        widget.steps[_currentIndex],
+        screenSize,
+      );
+      if (resolved != _spotlightRect || _lastScreenSize != screenSize) {
+        setState(() {
+          _spotlightRect = resolved;
+          _lastScreenSize = screenSize;
+        });
+      }
+    });
+  }
+
+  void _goToStep(int index) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final resolved = _resolveSpotlightRect(widget.steps[index], screenSize);
+    setState(() {
+      _currentIndex = index;
+      _spotlightRect = resolved;
+      _lastScreenSize = screenSize;
+    });
+    if (resolved == null) {
+      _scheduleSpotlightResolution();
+    }
+  }
+
   void _next() {
     if (_currentIndex < widget.steps.length - 1) {
-      setState(() => _currentIndex++);
+      _goToStep(_currentIndex + 1);
     } else {
       _close();
     }
@@ -196,7 +233,7 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
 
   void _previous() {
     if (_currentIndex > 0) {
-      setState(() => _currentIndex--);
+      _goToStep(_currentIndex - 1);
     }
   }
 
@@ -241,8 +278,11 @@ class _ProductTourOverlayState extends State<_ProductTourOverlay>
     final palette = AppColors.of(context);
     final mq = MediaQuery.of(context);
     final screenSize = mq.size;
+    if (_lastScreenSize != screenSize) {
+      _scheduleSpotlightResolution();
+    }
     final step = widget.steps[_currentIndex];
-    final spotlight = _resolveSpotlightRect(step, screenSize);
+    final spotlight = _spotlightRect;
     final isLast = _currentIndex == widget.steps.length - 1;
 
     final showBelow = spotlight == null ||

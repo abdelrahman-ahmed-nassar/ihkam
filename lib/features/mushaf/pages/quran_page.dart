@@ -60,11 +60,15 @@ class QuranPage extends StatefulWidget {
 }
 
 class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
+  // Adds an inter-page swipe gutter without shrinking the page width at rest.
+  static const double _pageViewportFraction = 1.20;
+
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey _tourIndexBarKey = GlobalKey();
   final GlobalKey _tourMenuKey = GlobalKey();
   final GlobalKey _tourBookmarkKey = GlobalKey();
   final GlobalKey _tourMushafBodyKey = GlobalKey();
+  final Map<int, GlobalKey<MushafPageState>> _mushafPageKeys = {};
   OverlayEntry? _tourOverlayEntry;
   late final ValueNotifier<int> _currentPageNotifier;
   late final PageController _pageController;
@@ -97,7 +101,10 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
         lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
     final initialPage = QuranPage.clampPage(widget.initialPageNumber);
     _currentPageNotifier = ValueNotifier(initialPage);
-    _pageController = PageController(initialPage: initialPage - 1);
+    _pageController = PageController(
+      initialPage: initialPage - 1,
+      viewportFraction: _pageViewportFraction,
+    );
     _controller = MushafObservationController(
       repository: widget.observationRepository,
     );
@@ -418,23 +425,11 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     );
   }
 
-  MushafPageState? _currentMushafPageState() {
-    MushafPageState? found;
-    void visit(Element element) {
-      if (found != null) return;
-      if (element is StatefulElement && element.state is MushafPageState) {
-        final state = element.state as MushafPageState;
-        if (state.widget.pageNumber == _currentPage) {
-          found = state;
-          return;
-        }
-      }
-      element.visitChildren(visit);
-    }
+  GlobalKey<MushafPageState> _keyForPage(int page) =>
+      _mushafPageKeys.putIfAbsent(page, GlobalKey<MushafPageState>.new);
 
-    _tourMushafBodyKey.currentContext?.visitChildElements(visit);
-    return found;
-  }
+  MushafPageState? _currentMushafPageState() =>
+      _mushafPageKeys[_currentPage]?.currentState;
 
   Future<void> _openAbout() =>
       Navigator.of(context)
@@ -658,62 +653,72 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                         },
                         itemBuilder: (context, index) {
                         final page = index + 1;
-                        return ListenableBuilder(
-                          listenable: _controller.pageListenable(page),
-                          builder: (context, _) {
-                            return MushafPage(
-                              pageNumber: page,
-                              sp: sp,
-                              h: 1.0,
-                              horizontalPadding: horizontalPadding,
-                              theme: qcfTheme,
-                              observations:
-                                  _controller.observationsForPage(page),
-                              displayMode: _controller.effectiveDisplayMode,
-                              selectionMode: selectionMode,
-                              showGharib: _controller.showGharib,
-                              showTopics: _controller.showTopics,
-                              maskUnrevealedAyahs: _controller.isSelfTestActive,
-                              revealedGlobalAyahs:
-                                  _controller.revealedGlobalAyahs,
-                              highlightedAyahListenable:
-                                  _highlightedAyahNotifier,
-                              onAyahHighlightCompleted: (token) {
-                                if (_highlightedAyahNotifier.value?.token ==
-                                    token) {
-                                  _highlightedAyahNotifier.value = null;
-                                }
-                              },
-                              onCreateObservation: (a, b, type, note) =>
-                                  _controller.createObservation(
-                                    page,
-                                    a,
-                                    b,
-                                    type,
-                                    note,
-                                  ),
-                              onUpdateObservation:
-                                  _controller.updateObservation,
-                              onDeleteObservation:
-                                  _controller.deleteObservation,
-                              onIncrementRepeat:
-                                  _controller.incrementRepeatCount,
-                              onSetMastered: _controller.setMastered,
-                              onFindOverlappingObservation: (a, b) =>
-                                  _controller.findOverlappingObservation(
-                                    page,
-                                    a,
-                                    b,
-                                  ),
-                              onSelectAyahTarget: _jumpToAyahTarget,
-                              onSelectionActiveChanged: (active) {
-                                if (_hasActiveSelection == active || !mounted) {
-                                  return;
-                                }
-                                setState(() => _hasActiveSelection = active);
-                              },
-                            );
-                          },
+                        final swipeGap =
+                            constraints.maxWidth * (_pageViewportFraction - 1.0);
+                        return Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: swipeGap / 2,
+                          ),
+                          child: ListenableBuilder(
+                            listenable: _controller.pageListenable(page),
+                            builder: (context, _) {
+                              return MushafPage(
+                                key: _keyForPage(page),
+                                pageNumber: page,
+                                sp: sp,
+                                h: 1.0,
+                                horizontalPadding: horizontalPadding,
+                                theme: qcfTheme,
+                                observations:
+                                    _controller.observationsForPage(page),
+                                displayMode: _controller.effectiveDisplayMode,
+                                selectionMode: selectionMode,
+                                showGharib: _controller.showGharib,
+                                showTopics: _controller.showTopics,
+                                maskUnrevealedAyahs:
+                                    _controller.isSelfTestActive,
+                                revealedGlobalAyahs:
+                                    _controller.revealedGlobalAyahs,
+                                highlightedAyahListenable:
+                                    _highlightedAyahNotifier,
+                                onAyahHighlightCompleted: (token) {
+                                  if (_highlightedAyahNotifier.value?.token ==
+                                      token) {
+                                    _highlightedAyahNotifier.value = null;
+                                  }
+                                },
+                                onCreateObservation: (a, b, type, note) =>
+                                    _controller.createObservation(
+                                      page,
+                                      a,
+                                      b,
+                                      type,
+                                      note,
+                                    ),
+                                onUpdateObservation:
+                                    _controller.updateObservation,
+                                onDeleteObservation:
+                                    _controller.deleteObservation,
+                                onIncrementRepeat:
+                                    _controller.incrementRepeatCount,
+                                onSetMastered: _controller.setMastered,
+                                onFindOverlappingObservation: (a, b) =>
+                                    _controller.findOverlappingObservation(
+                                      page,
+                                      a,
+                                      b,
+                                    ),
+                                onSelectAyahTarget: _jumpToAyahTarget,
+                                onSelectionActiveChanged: (active) {
+                                  if (_hasActiveSelection == active ||
+                                      !mounted) {
+                                    return;
+                                  }
+                                  setState(() => _hasActiveSelection = active);
+                                },
+                              );
+                            },
+                          ),
                         );
                       },
                     ),
