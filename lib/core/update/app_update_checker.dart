@@ -4,17 +4,20 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import 'update_prompt_sheet.dart';
 
 class AppUpdateInfo {
   final String version;
   final int build;
+  final int minBuild;
   final String updateUrl;
   final String notes;
 
   const AppUpdateInfo({
     required this.version,
     required this.build,
+    required this.minBuild,
     required this.updateUrl,
     required this.notes,
   });
@@ -23,10 +26,19 @@ class AppUpdateInfo {
     return AppUpdateInfo(
       version: (json['version'] as String? ?? '').trim(),
       build: (json['build'] as num?)?.toInt() ?? 0,
+      minBuild: (json['min_build'] as num?)?.toInt() ?? 0,
       updateUrl: (json['update_url'] as String? ?? '').trim(),
       notes: (json['notes'] as String? ?? '').trim(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'version': version,
+    'build': build,
+    'min_build': minBuild,
+    'update_url': updateUrl,
+    'notes': notes,
+  };
 }
 
 class AppUpdateChecker {
@@ -38,45 +50,110 @@ class AppUpdateChecker {
   static const String _versionUrl = String.fromEnvironment(
     'UPDATE_VERSION_URL',
     defaultValue:
-        'https://abdelrahman-ahmed-nassar.github.io/ihkam/version.json',
+        'https://abdelrahman-ahmed-nassar.github.io/ihkam-mobile/version.json',
   );
 
   static const String _lastCheckKey = 'update_last_check_ms';
   static const String _dismissedBuildKey = 'update_dismissed_build';
+  static const String _cachedForcedInfoKey = 'update_cached_forced_info';
   static const Duration _checkInterval = Duration(hours: 24);
+
+  static bool _checkedThisSession = false;
 
   /// Checks for a newer app release in the background without blocking startup.
   ///
   /// Fails silently when offline or when `ENABLE_UPDATE_CHECK=false`.
+  /// If a cached or remote `min_build` exceeds the current build, shows a
+  /// non-dismissible force-update sheet.
   static Future<void> checkInBackground(BuildContext context) async {
     if (!_enabled) return;
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
-      final lastCheckMs = prefs.getInt(_lastCheckKey) ?? 0;
-      if (nowMs - lastCheckMs < _checkInterval.inMilliseconds) {
-        return;
-      }
-
       final packageInfo = await PackageInfo.fromPlatform();
       final currentBuild = int.tryParse(packageInfo.buildNumber) ?? 0;
       if (currentBuild <= 0) return;
 
+      // If we already know this build is unsupported from a previous check,
+      // enforce the block immediately even while offline.
+      final cachedForced = _readCachedForcedInfo(prefs);
+      if (cachedForced != null &&
+          cachedForced.minBuild > currentBuild &&
+          cachedForced.updateUrl.isNotEmpty) {
+        if (!context.mounted) return;
+        await _showUpdateSheet(
+          context,
+          prefs,
+          cachedForced,
+          currentVersion: packageInfo.version,
+          isForced: true,
+        );
+        return;
+      }
+
+      if (_checkedThisSession) return;
+      _checkedThisSession = true;
+
       final remote = await _fetchVersionInfo();
+      if (remote == null) return;
+
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final lastCheckMs = prefs.getInt(_lastCheckKey) ?? 0;
       await prefs.setInt(_lastCheckKey, nowMs);
 
-      if (remote == null || remote.build <= currentBuild) return;
+      final isForced = remote.minBuild > currentBuild;
+      if (isForced) {
+        await prefs.setString(
+          _cachedForcedInfoKey,
+          jsonEncode(remote.toJson()),
+        );
+      } else {
+        await prefs.remove(_cachedForcedInfoKey);
+      }
+
       if (remote.updateUrl.isEmpty) return;
+
+      if (isForced) {
+        if (!context.mounted) return;
+        await _showUpdateSheet(
+          context,
+          prefs,
+          remote,
+          currentVersion: packageInfo.version,
+          isForced: true,
+        );
+        return;
+      }
+
+      if (remote.build <= currentBuild) return;
+      if (nowMs - lastCheckMs < _checkInterval.inMilliseconds) return;
 
       final dismissedBuild = prefs.getInt(_dismissedBuildKey) ?? 0;
       if (dismissedBuild >= remote.build) return;
 
       if (!context.mounted) return;
-      await _showUpdateDialog(context, prefs, remote);
+      await _showUpdateSheet(
+        context,
+        prefs,
+        remote,
+        currentVersion: packageInfo.version,
+        isForced: false,
+      );
     } catch (_) {
       // Offline-first app: ignore network, timeout, or platform errors silently.
     }
+  }
+
+  static AppUpdateInfo? _readCachedForcedInfo(SharedPreferences prefs) {
+    final raw = prefs.getString(_cachedForcedInfoKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return AppUpdateInfo.fromJson(decoded);
+      }
+    } catch (_) {}
+    return null;
   }
 
   static Future<AppUpdateInfo?> _fetchVersionInfo() async {
@@ -106,61 +183,35 @@ class AppUpdateChecker {
     }
   }
 
-  static Future<void> _showUpdateDialog(
+  static Future<void> _showUpdateSheet(
     BuildContext context,
     SharedPreferences prefs,
-    AppUpdateInfo info,
-  ) async {
-    await showDialog<void>(
+    AppUpdateInfo info, {
+    required String currentVersion,
+    required bool isForced,
+  }) async {
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('تحديث جديد متوفر'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                info.version.isNotEmpty
-                    ? 'يتوفر إصدار جديد من إحكام (${info.version}).'
-                    : 'يتوفر إصدار جديد من تطبيق إحكام.',
-              ),
-              if (info.notes.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  info.notes,
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                await prefs.setInt(_dismissedBuildKey, info.build);
-                if (dialogContext.mounted) {
-                  Navigator.of(dialogContext).pop();
-                }
-              },
-              child: const Text('تجاهل هذا الإصدار'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('لاحقاً'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final uri = Uri.tryParse(info.updateUrl);
-                if (uri != null) {
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                }
-                if (dialogContext.mounted) {
-                  Navigator.of(dialogContext).pop();
-                }
-              },
-              child: const Text('تحديث'),
-            ),
-          ],
+      isDismissible: !isForced,
+      enableDrag: !isForced,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return UpdatePromptSheet(
+          info: info,
+          currentVersion: currentVersion,
+          isForced: isForced,
+          onDismiss: () {
+            if (sheetContext.mounted) {
+              Navigator.of(sheetContext).pop();
+            }
+          },
+          onIgnore: () async {
+            await prefs.setInt(_dismissedBuildKey, info.build);
+            if (sheetContext.mounted) {
+              Navigator.of(sheetContext).pop();
+            }
+          },
         );
       },
     );

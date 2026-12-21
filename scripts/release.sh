@@ -11,6 +11,7 @@ BUILD_SPLIT=true
 SKIP_CHECKS=false
 GIT_COMMIT=false
 CUSTOM_NOTES=""
+MIN_BUILD=""
 
 usage() {
   cat <<'EOF'
@@ -34,6 +35,7 @@ Options:
   --skip-checks                     Skip flutter analyze
   --commit                          Commit pubspec.yaml bump and create git tag v<version>
   --notes <text>                    Custom release notes for version.json and RELEASE_NOTES.txt
+  --min-build <N>                   Minimum supported build number for force-update (default: preserve existing)
   -h, --help                        Show this help message
 EOF
 }
@@ -66,6 +68,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --notes)
       CUSTOM_NOTES="${2:-}"
+      shift 2
+      ;;
+    --min-build)
+      MIN_BUILD="${2:-}"
       shift 2
       ;;
     -h|--help)
@@ -230,13 +236,26 @@ LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
 } > "${OUT_DIR}/RELEASE_NOTES.txt"
 
 echo "==> Updating landing/version.json..."
-python3 - "$VERSION_NAME" "${NEW_VERSION##*+}" "$CUSTOM_NOTES" <<'PY'
+python3 - "$VERSION_NAME" "${NEW_VERSION##*+}" "$CUSTOM_NOTES" "$MIN_BUILD" <<'PY'
 import json, pathlib, sys
-version_name, build_num, custom_notes = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip()
+version_name, build_num, custom_notes, min_build_arg = (
+    sys.argv[1],
+    int(sys.argv[2]),
+    sys.argv[3].strip(),
+    sys.argv[4].strip(),
+)
 p = pathlib.Path("landing/version.json")
+existing = {}
+if p.exists():
+    try:
+        existing = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        existing = {}
+min_build = int(min_build_arg) if min_build_arg else int(existing.get("min_build", 0))
 data = {
     "version": version_name,
     "build": build_num,
+    "min_build": min_build,
     "update_url": "https://abdelrahman-ahmed-nassar.github.io/ihkam/#download",
     "notes": custom_notes or f"الإصدار {version_name} متوفر الآن للتحميل.",
 }
