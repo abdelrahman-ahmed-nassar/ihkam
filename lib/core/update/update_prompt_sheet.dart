@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_colors.dart';
+import '../widgets/sheet_handle.dart';
 import 'app_update_checker.dart';
 
 /// Modal bottom sheet prompting the user to update the app.
 ///
+/// Uses the active [AppPalette] tokens and standard 20px sheet radius.
 /// When [isForced] is true, the sheet cannot be dismissed and blocks the app
 /// until the user installs a supported version.
 class UpdatePromptSheet extends StatelessWidget {
@@ -26,98 +28,87 @@ class UpdatePromptSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette =
-        Theme.of(context).extension<AppPalette>() ?? AppPalette.parchment;
+    final palette = AppColors.of(context);
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
-    const bannerBg = Color(0xFF13462E);
-    const bannerGold = Color(0xFFD4B26A);
 
     return PopScope(
       canPop: !isForced,
       child: Container(
         decoration: BoxDecoration(
           color: palette.paperBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomPadding),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomPadding),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+            if (!isForced) ...[
+              const SheetHandle(),
+              const SizedBox(height: 16),
+            ] else
+              const SizedBox(height: 12),
+            Center(
               child: Container(
-                width: double.infinity,
-                height: 168,
-                color: bannerBg,
-                child: Stack(
-                  alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: palette.borderSubtle),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  'assets/icon/app_icon.png',
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.accentGreen.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: palette.accentGreen.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Positioned.fill(
-                      child: CustomPaint(
-                        painter: _GeometricBannerPainter(
-                          lineColor: Color(0x22D4B26A),
-                        ),
-                      ),
+                    Icon(
+                      Icons.system_update_rounded,
+                      size: 14,
+                      color: palette.accentGreen,
                     ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/icon/app_icon_foreground.png',
-                          width: 68,
-                          height: 68,
-                          color: bannerGold,
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0x33D4B26A),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: const Color(0x55D4B26A),
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 14,
-                                color: bannerGold,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'تحديث جديد',
-                                style: TextStyle(
-                                  color: bannerGold,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 6),
+                    Text(
+                      isForced ? 'تحديث إلزامي' : 'تحديث جديد',
+                      style: TextStyle(
+                        color: palette.accentGreen,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
             Text(
               'إصدار جديد من إحكام',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: palette.ink,
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               isForced
                   ? 'هذا الإصدار لم يعد مدعومًا، يرجى تحديث التطبيق للمتابعة.'
@@ -125,11 +116,11 @@ class UpdatePromptSheet extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: palette.mutedInk,
-                fontSize: 14,
+                fontSize: 13.5,
                 height: 1.5,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
@@ -146,7 +137,7 @@ class UpdatePromptSheet extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Icon(
                     Icons.arrow_back_rounded,
-                    size: 20,
+                    size: 18,
                     color: palette.mutedInk,
                   ),
                 ),
@@ -156,8 +147,8 @@ class UpdatePromptSheet extends StatelessWidget {
                     version: info.version.isNotEmpty
                         ? info.version
                         : '${info.build}',
-                    bgColor: palette.accentGreen.withValues(alpha: 0.14),
-                    borderColor: palette.accentGreen.withValues(alpha: 0.35),
+                    bgColor: palette.accentGreen.withValues(alpha: 0.12),
+                    borderColor: palette.accentGreen.withValues(alpha: 0.32),
                     labelColor: palette.accentGreen,
                     versionColor: palette.accentGreen,
                   ),
@@ -167,12 +158,12 @@ class UpdatePromptSheet extends StatelessWidget {
             if (info.notes.isNotEmpty) ...[
               const SizedBox(height: 14),
               Container(
-                width: double.infinity,
                 constraints: const BoxConstraints(maxHeight: 110),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: palette.cardBg,
                   borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: palette.borderSubtle),
                 ),
                 child: SingleChildScrollView(
                   child: Text(
@@ -186,16 +177,15 @@ class UpdatePromptSheet extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
             SizedBox(
-              width: double.infinity,
-              height: 52,
+              height: 48,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: bannerBg,
+                  backgroundColor: palette.accentGreen,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 onPressed: () async {
@@ -207,22 +197,18 @@ class UpdatePromptSheet extends StatelessWidget {
                     onDismiss?.call();
                   }
                 },
-                icon: const Icon(
-                  Icons.download_rounded,
-                  size: 20,
-                  color: bannerGold,
-                ),
+                icon: const Icon(Icons.download_rounded, size: 19),
                 label: const Text(
                   'حدّث الآن',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ),
             if (!isForced) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -271,7 +257,7 @@ class _VersionBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(14),
@@ -292,45 +278,12 @@ class _VersionBox extends StatelessWidget {
             version,
             style: TextStyle(
               color: versionColor,
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
         ],
       ),
     );
-  }
-}
-
-class _GeometricBannerPainter extends CustomPainter {
-  final Color lineColor;
-
-  const _GeometricBannerPainter({required this.lineColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    final center = Offset(size.width / 2, size.height / 2);
-    canvas.drawCircle(center, size.height * 0.62, paint);
-    canvas.drawCircle(center, size.height * 0.88, paint);
-
-    final rectSize = size.height * 0.95;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(0.785398); // 45 degrees
-    canvas.drawRect(
-      Rect.fromCenter(center: Offset.zero, width: rectSize, height: rectSize),
-      paint,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _GeometricBannerPainter oldDelegate) {
-    return oldDelegate.lineColor != lineColor;
   }
 }
