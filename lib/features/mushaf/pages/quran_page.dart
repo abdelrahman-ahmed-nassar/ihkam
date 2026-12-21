@@ -1,8 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:qcf_quran/qcf_quran.dart';
 
 import '../../../core/accounts/account_controller.dart';
+import '../../../core/quran/qcf_text_helper.dart';
 import '../../../core/quran/quran_metadata.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_controller.dart';
@@ -81,6 +83,7 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   QcfThemeData? _cachedQcfTheme;
   AppPalette? _cachedQcfPalette;
   double? _cachedVerseHeight;
+  double? _cachedHeaderWidth;
   bool _isRouteCurrent = true;
   bool _isAppResumed = true;
   bool _isPageScrolling = false;
@@ -588,18 +591,36 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final mq = MediaQuery.of(context);
-                  final baseFontSize = mq.size.width < 360
-                      ? 20.0
-                      : mq.size.width >= 600
-                      ? 15.0
-                      : 23.1;
-                  final verseHeight =
-                      ((constraints.maxHeight * 0.97) /
-                              (15 * baseFontSize * 1.sp * 1.h))
-                          .clamp(1.0, 2.35);
+                  final isPortrait =
+                      constraints.maxHeight >= constraints.maxWidth;
+                  final horizontalPadding =
+                      (constraints.maxWidth * 0.022).clamp(6.0, 16.0);
+                  final contentWidth =
+                      (constraints.maxWidth - horizontalPadding * 2)
+                          .clamp(120.0, double.infinity);
+                  final widthScale = contentWidth / 384.0;
+                  final double sp;
+                  if (!isPortrait || constraints.maxWidth < 600.0) {
+                    sp = widthScale.clamp(0.60, 1.0);
+                  } else {
+                    final heightCap = (constraints.maxHeight * 0.97) /
+                        (15.0 * qcfBaseFontSize * 1.85);
+                    sp = (widthScale < heightCap ? widthScale : heightCap)
+                        .clamp(0.60, 1.65);
+                  }
+                  final verseHeight = ((constraints.maxHeight * 0.97) /
+                          (15.0 * qcfBaseFontSize * sp))
+                      .clamp(1.2, 2.35);
+                  final maxHeaderWidth = (contentWidth * 0.96).toDouble();
+                  final headerTextScale =
+                      isPortrait ? sp : (18.0 / qcfBaseFontSize) * sp;
+                  final double headerWidth = (372.0 * headerTextScale)
+                      .clamp(math.min(160.0, maxHeaderWidth), maxHeaderWidth)
+                      .toDouble();
                   final qcfTheme = _getOrBuildQcfTheme(
                     palette: palette,
                     verseHeight: verseHeight,
+                    headerWidth: headerWidth,
                   );
                   return MediaQuery(
                     data: mq.copyWith(
@@ -664,8 +685,9 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                             return MushafPage(
                               key: pageKey,
                               pageNumber: page,
-                              sp: 1.sp,
-                              h: 1.h,
+                              sp: sp,
+                              h: 1.0,
+                              horizontalPadding: horizontalPadding,
                               theme: qcfTheme,
                               observations:
                                   _controller.observationsForPage(page),
@@ -742,10 +764,12 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   QcfThemeData _getOrBuildQcfTheme({
     required AppPalette palette,
     required double verseHeight,
+    required double headerWidth,
   }) {
     if (_cachedQcfTheme != null &&
         _cachedQcfPalette == palette &&
-        _cachedVerseHeight == verseHeight) {
+        _cachedVerseHeight == verseHeight &&
+        _cachedHeaderWidth == headerWidth) {
       return _cachedQcfTheme!;
     }
     final frameTint = palette.headerFrameTint;
@@ -757,17 +781,18 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       basmalaColor: palette.verseTextColor,
       headerTextColor: palette.ink,
       pageBackgroundColor: palette.paperBg,
-      customHeaderBuilder: (frameTint == null && frameFilter == null)
-          ? null
-          : (surahNumber) => ThemedSurahHeader(
-                surahNumber: surahNumber,
-                frameTint: frameTint,
-                frameFilter: frameFilter,
-                textColor: palette.ink,
-              ),
+      basmalaFontSizeLarge: 24.0,
+      customHeaderBuilder: (surahNumber) => ThemedSurahHeader(
+        surahNumber: surahNumber,
+        frameWidth: headerWidth,
+        frameTint: frameTint,
+        frameFilter: frameFilter,
+        textColor: palette.ink,
+      ),
     );
     _cachedQcfPalette = palette;
     _cachedVerseHeight = verseHeight;
+    _cachedHeaderWidth = headerWidth;
     _cachedQcfTheme = built;
     return built;
   }

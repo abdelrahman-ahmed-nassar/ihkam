@@ -5,6 +5,7 @@ import 'package:qcf_quran/qcf_quran.dart';
 /// [AppPalette].
 class ThemedSurahHeader extends StatelessWidget {
   final int surahNumber;
+  final double frameWidth;
   final Color? frameTint;
   final ColorFilter? frameFilter;
   final Color textColor;
@@ -12,6 +13,7 @@ class ThemedSurahHeader extends StatelessWidget {
   const ThemedSurahHeader({
     super.key,
     required this.surahNumber,
+    this.frameWidth = 372.0,
     this.frameTint,
     this.frameFilter,
     required this.textColor,
@@ -19,13 +21,7 @@ class ThemedSurahHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPortrait =
-        MediaQuery.of(context).orientation == Orientation.portrait;
-    final isLarge = getScreenType(context) == ScreenType.large;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final frameWidth = isPortrait
-        ? (isLarge ? 250.0 : 372.0)
-        : screenWidth * 0.8;
+    final fontSize = 29.0 * (frameWidth / 372.0);
 
     Widget frameImage = Image(
       image: const AssetImage(
@@ -59,9 +55,7 @@ class ThemedSurahHeader extends StatelessWidget {
               style: TextStyle(
                 fontFamily: SurahFontHelper.fontFamily,
                 package: 'qcf_quran',
-                fontSize: isPortrait
-                    ? (isLarge ? 16.0 : 29.0)
-                    : screenWidth * 0.05,
+                fontSize: fontSize,
                 color: textColor,
               ),
             ),

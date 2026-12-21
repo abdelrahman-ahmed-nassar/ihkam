@@ -124,108 +124,113 @@ class _ObservationPickerContentState extends State<_ObservationPickerContent> {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SheetHandle(),
-              const SizedBox(height: 14),
-              if (overlap != null) ...[
-                Text(
-                  'موضع مسجل مسبقاً',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: palette.ink,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _ExistingObservationSection(
-                  observation: overlap,
-                  snippet: existingSnippet,
-                  canToggleMastered: widget.canToggleMastered,
-                  onRepeat: () => Navigator.of(context)
-                      .pop(const RepeatExistingObservationResult()),
-                  onToggleMastered: () => Navigator.of(context)
-                      .pop(const ToggleMasteredExistingObservationResult()),
-                  onEdit: () => Navigator.of(context)
-                      .pop(const EditExistingObservationResult()),
-                  onDelete: () => Navigator.of(context)
-                      .pop(const DeleteExistingObservationResult()),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: Divider(color: palette.borderSubtle)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        'أو تسجيل موضع جديد',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: palette.mutedInk,
-                        ),
-                      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SheetHandle(),
+                const SizedBox(height: 14),
+                if (overlap != null) ...[
+                  Text(
+                    'موضع مسجل مسبقاً',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink,
                     ),
-                    Expanded(child: Divider(color: palette.borderSubtle)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ] else ...[
-                Text(
-                  'تسجيل موضع',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: palette.ink,
                   ),
-                ),
-              ],
-              if (showNewSnippet) ...[
-                SizedBox(height: overlap != null ? 0 : 8),
-                Text(
-                  widget.snippet,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: qcfPageFont(widget.pageNumber),
-                    package: 'qcf_quran',
-                    fontSize: 22,
-                    color: palette.ink,
-                    height: 1.6,
+                  const SizedBox(height: 10),
+                  _ExistingObservationSection(
+                    observation: overlap,
+                    snippet: existingSnippet,
+                    canToggleMastered: widget.canToggleMastered,
+                    onRepeat: () => Navigator.of(context)
+                        .pop(const RepeatExistingObservationResult()),
+                    onToggleMastered: () => Navigator.of(context)
+                        .pop(const ToggleMasteredExistingObservationResult()),
+                    onEdit: () => Navigator.of(context)
+                        .pop(const EditExistingObservationResult()),
+                    onDelete: () => Navigator.of(context)
+                        .pop(const DeleteExistingObservationResult()),
                   ),
-                ),
-                const SizedBox(height: 12),
-              ] else if (overlap == null) ...[
-                const SizedBox(height: 12),
-              ],
-              ObservationNoteField(controller: _noteController),
-              const SizedBox(height: 14),
-              Row(
-                children: ObservationType.values.map((type) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ObservationTypeButton(
-                        type: type,
-                        onTap: () => Navigator.of(context).pop(
-                          CreateObservationResult(
-                            type: type,
-                            note: _trimmedNote(),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: palette.borderSubtle)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'أو تسجيل موضع جديد',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: palette.mutedInk,
                           ),
                         ),
                       ),
+                      Expanded(child: Divider(color: palette.borderSubtle)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ] else ...[
+                  Text(
+                    'تسجيل موضع',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink,
                     ),
-                  );
-                }).toList(),
-              ),
-            ],
+                  ),
+                ],
+                if (showNewSnippet) ...[
+                  SizedBox(height: overlap != null ? 0 : 8),
+                  Text(
+                    widget.snippet,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: qcfPageFont(widget.pageNumber),
+                      package: 'qcf_quran',
+                      fontSize: 22,
+                      color: palette.ink,
+                      height: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ] else if (overlap == null) ...[
+                  const SizedBox(height: 12),
+                ],
+                ObservationNoteField(controller: _noteController),
+                const SizedBox(height: 14),
+                Row(
+                  children: ObservationType.values.map((type) {
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ObservationTypeButton(
+                          type: type,
+                          onTap: () => Navigator.of(context).pop(
+                            CreateObservationResult(
+                              type: type,
+                              note: _trimmedNote(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
           ),
         ),
       ),

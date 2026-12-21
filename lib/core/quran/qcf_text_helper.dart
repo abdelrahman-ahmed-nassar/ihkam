@@ -154,3 +154,6 @@ List<WordIndexRange> mapUthmaniWordRangesToQcfGlyphRanges({
 
 bool _isExtraQcfGlyphRune(int rune) =>
     (rune >= 0x06D6 && rune <= 0x06DC) || rune == 0x06DE || rune == 0x06E9;
+
+/// Standard QCF base font size (dp) before viewport scaling.
+const double qcfBaseFontSize = 23.1;

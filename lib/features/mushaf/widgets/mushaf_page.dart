@@ -34,6 +34,7 @@ class MushafPage extends StatefulWidget {
   final QcfThemeData theme;
   final double sp;
   final double h;
+  final double horizontalPadding;
   final List<MemorizationObservation> observations;
   final ObservationDisplayMode displayMode;
   final bool showGharib;
@@ -78,6 +79,7 @@ class MushafPage extends StatefulWidget {
     this.theme = const QcfThemeData(),
     this.sp = 1.0,
     this.h = 1.0,
+    this.horizontalPadding = 0.0,
     this.observations = const [],
     this.displayMode = ObservationDisplayMode.textColor,
     this.showGharib = false,
@@ -111,8 +113,6 @@ class MushafPageState extends State<MushafPage>
   final ScrollController _verticalScrollController = ScrollController();
   final MushafWordHitTester _hitTester = MushafWordHitTester();
   late QcfPageData _pageData;
-  List<WordSpanEntry> _wordEntries = const [];
-  List<WordSpanEntry> _verseEndEntries = const [];
   WordSelectionRange? _selection;
   ({Rect startRect, Rect endRect, Rect unionBounds})? _selectionLayout;
   WordPosition? _dragAnchor;
@@ -222,6 +222,7 @@ class MushafPageState extends State<MushafPage>
         oldWidget.topicsRepository != widget.topicsRepository;
     final layoutChanged = oldWidget.sp != widget.sp ||
         oldWidget.h != widget.h ||
+        oldWidget.horizontalPadding != widget.horizontalPadding ||
         oldWidget.theme != widget.theme;
     final observationsChanged =
         !listEquals(oldWidget.observations, widget.observations);
@@ -319,14 +320,8 @@ class MushafPageState extends State<MushafPage>
     _activeHighlightToken = target.token;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _activeHighlightToken != target.token) return;
-      final wordBoxes = _hitTester.getWordBoxes(
-        textKey: _textKey,
-        entries: _wordEntries,
-      );
-      final verseEndBoxes = _hitTester.getVerseEndBoxes(
-        textKey: _textKey,
-        entries: _verseEndEntries,
-      );
+      final wordBoxes = _hitTester.getWordBoxes(textKey: _textKey);
+      final verseEndBoxes = _hitTester.getVerseEndBoxes(textKey: _textKey);
       final rrects = MushafOverlayCalculator.computeAyahHighlightRRects(
         wordBoxes: wordBoxes,
         verseEndBoxes: verseEndBoxes,
@@ -466,10 +461,7 @@ class MushafPageState extends State<MushafPage>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final boxes = _hitTester.getWordBoxes(
-        textKey: _textKey,
-        entries: _wordEntries,
-      );
+      final boxes = _hitTester.getWordBoxes(textKey: _textKey);
       if (boxes.isEmpty) {
         if (_underlineNotifier.value.isNotEmpty) {
           _underlineNotifier.value = const [];
@@ -584,10 +576,7 @@ class MushafPageState extends State<MushafPage>
     final pageRect = _visiblePageGlobalRect();
     if (pageRect == null) return null;
 
-    final boxes = _hitTester.getVerseEndBoxes(
-      textKey: _textKey,
-      entries: _verseEndEntries,
-    );
+    final boxes = _hitTester.getVerseEndBoxes(textKey: _textKey);
     if (boxes.isEmpty) return null;
 
     Rect? bestRect;
@@ -622,10 +611,7 @@ class MushafPageState extends State<MushafPage>
     final pageRect = _visiblePageGlobalRect();
     if (pageRect == null) return null;
 
-    final boxes = _hitTester.getWordBoxes(
-      textKey: _textKey,
-      entries: _wordEntries,
-    );
+    final boxes = _hitTester.getWordBoxes(textKey: _textKey);
     if (boxes.isEmpty) return null;
 
     var bestIndex = -1;
@@ -684,6 +670,25 @@ class MushafPageState extends State<MushafPage>
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
+  ({double fontSize, double lineHeightMultiplier}) _effectiveTextMetrics() {
+    final isPortrait =
+        MediaQuery.orientationOf(context) == Orientation.portrait;
+    final baseFontSize = (widget.pageNumber == 1 || widget.pageNumber == 2)
+        ? 25.0
+        : qcfBaseFontSize;
+    final fontSize = isPortrait
+        ? baseFontSize * widget.sp
+        : (widget.pageNumber == 1 || widget.pageNumber == 2)
+            ? 20.0 * widget.sp
+            : 18.0 * widget.sp;
+    final lineHeightMultiplier = isPortrait
+        ? (widget.pageNumber == 1 || widget.pageNumber == 2)
+            ? 2.2 * widget.h
+            : widget.theme.verseHeight * widget.h
+        : 4.0 * widget.h;
+    return (fontSize: fontSize, lineHeightMultiplier: lineHeightMultiplier);
+  }
+
   void _updateSelection(WordSelectionRange? next) {
     final isTapMode = widget.selectionMode == WordSelectionMode.tapHandles;
     final wasActive = _selection != null;
@@ -703,14 +708,12 @@ class MushafPageState extends State<MushafPage>
       return;
     }
 
-    final boxes = _hitTester.getWordBoxes(
-      textKey: _textKey,
-      entries: _wordEntries,
-    );
+    final boxes = _hitTester.getWordBoxes(textKey: _textKey);
     if (!isTapMode) {
       _selectionRectsNotifier.value = [
         for (final box in boxes)
-          if (next.contains(box.position)) box.rect,
+          if (next.contains(box.position))
+            MushafOverlayCalculator.trimGlyphLineRect(box.rect),
       ];
       return;
     }
@@ -733,7 +736,10 @@ class MushafPageState extends State<MushafPage>
       return;
     }
 
-    final rects = <Rect>[for (final b in selectedBoxes) b.rect];
+    final rects = <Rect>[
+      for (final b in selectedBoxes)
+        MushafOverlayCalculator.trimGlyphLineRect(b.rect),
+    ];
     var union = rects.first;
     for (var i = 1; i < rects.length; i++) {
       union = union.expandToInclude(rects[i]);
@@ -782,7 +788,6 @@ class MushafPageState extends State<MushafPage>
     if (anchor == null) return;
     final word = _hitTester.hitTest(
       textKey: _textKey,
-      entries: _wordEntries,
       globalPosition: globalPosition,
     );
     if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
@@ -886,7 +891,6 @@ class MushafPageState extends State<MushafPage>
   void _onLongPressStart(LongPressStartDetails details) {
     final word = _hitTester.hitTest(
       textKey: _textKey,
-      entries: _wordEntries,
       globalPosition: details.globalPosition,
     );
     if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
@@ -899,7 +903,6 @@ class MushafPageState extends State<MushafPage>
     if (sel == null) return;
     final word = _hitTester.hitTest(
       textKey: _textKey,
-      entries: _wordEntries,
       globalPosition: details.globalPosition,
     );
     if (word != null &&
@@ -1031,7 +1034,6 @@ class MushafPageState extends State<MushafPage>
 
     final ayah = _hitTester.hitTestAyah(
       textKey: _textKey,
-      verseEndEntries: _verseEndEntries,
       globalPosition: details.globalPosition,
     );
     if (ayah != null) {
@@ -1057,7 +1059,6 @@ class MushafPageState extends State<MushafPage>
 
     final word = _hitTester.hitTestWordExact(
       textKey: _textKey,
-      entries: _wordEntries,
       globalPosition: details.globalPosition,
     );
     if (word == null || !_isAyahRevealed(word.surah, word.verse)) return;
@@ -1072,11 +1073,11 @@ class MushafPageState extends State<MushafPage>
       return Center(child: Text('Invalid page number: ${widget.pageNumber}'));
     }
 
-    final baseFontSize = getFontSize(widget.pageNumber, context) * widget.sp;
     final screenSize = MediaQuery.sizeOf(context);
     final palette = AppColors.of(context);
-    final isPortrait =
-        MediaQuery.orientationOf(context) == Orientation.portrait;
+    final textMetrics = _effectiveTextMetrics();
+    final contentWidth =
+        math.max(120.0, screenSize.width - widget.horizontalPadding * 2);
 
     if (_cachedBuiltSpans == null ||
         _cachedScreenSize != screenSize ||
@@ -1093,8 +1094,10 @@ class MushafPageState extends State<MushafPage>
         verseEndHighlightStyle: (surah, verse, wordCount) =>
             _highlightStyleForVerseEnd(surah, verse, wordCount, palette),
       );
-      _wordEntries = _cachedBuiltSpans!.wordEntries;
-      _verseEndEntries = _cachedBuiltSpans!.verseEndEntries;
+      _hitTester.setEntries(
+        _cachedBuiltSpans!.wordEntries,
+        _cachedBuiltSpans!.verseEndEntries,
+      );
     }
     final built = _cachedBuiltSpans!;
 
@@ -1111,17 +1114,9 @@ class MushafPageState extends State<MushafPage>
         style: TextStyle(
           fontFamily: _pageData.pageFont,
           package: 'qcf_quran',
-          fontSize: isPortrait
-              ? baseFontSize
-              : (widget.pageNumber == 1 || widget.pageNumber == 2)
-                  ? 20 * widget.sp
-                  : baseFontSize - (17 * widget.sp),
+          fontSize: textMetrics.fontSize,
           color: widget.theme.verseTextColor,
-          height: isPortrait
-              ? (widget.pageNumber == 1 || widget.pageNumber == 2)
-                  ? 2.2 * widget.h
-                  : widget.theme.verseHeight * widget.h
-              : 4 * widget.h,
+          height: textMetrics.lineHeightMultiplier,
           letterSpacing: widget.theme.letterSpacing,
           wordSpacing: widget.theme.wordSpacing,
         ),
@@ -1151,64 +1146,70 @@ class MushafPageState extends State<MushafPage>
       child: SingleChildScrollView(
         controller: _verticalScrollController,
         primary: false,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTapUp: _onTapUp,
-              onLongPressStart: isTapMode ? null : _onLongPressStart,
-              onLongPressMoveUpdate: isTapMode ? null : _onLongPressMoveUpdate,
-              onLongPressEnd: isTapMode ? null : _onLongPressEnd,
-              onLongPressCancel: isTapMode ? null : _onLongPressCancel,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: screenSize.height),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: MushafAyahHighlightPainter(
-                        rectsListenable: _ayahHighlightRectsNotifier,
-                        opacity: _ayahHighlightOpacity,
-                        color: palette.accentGreen.withValues(alpha: 0.25),
-                      ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTapUp: _onTapUp,
+                onLongPressStart: isTapMode ? null : _onLongPressStart,
+                onLongPressMoveUpdate:
+                    isTapMode ? null : _onLongPressMoveUpdate,
+                onLongPressEnd: isTapMode ? null : _onLongPressEnd,
+                onLongPressCancel: isTapMode ? null : _onLongPressCancel,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: screenSize.height),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: RepaintBoundary(
                       child: CustomPaint(
-                        painter: MushafSelectionPainter(
-                          rectsListenable: _selectionRectsNotifier,
-                          color: Color.alphaBlend(
-                            palette.selectionTint,
-                            palette.paperBg,
-                          ),
+                        painter: MushafAyahHighlightPainter(
+                          rectsListenable: _ayahHighlightRectsNotifier,
+                          opacity: _ayahHighlightOpacity,
+                          color: palette.accentGreen.withValues(alpha: 0.25),
                         ),
-                        child: pageContent,
+                        child: CustomPaint(
+                          painter: MushafSelectionPainter(
+                            rectsListenable: _selectionRectsNotifier,
+                            color: Color.alphaBlend(
+                              palette.selectionTint,
+                              palette.paperBg,
+                            ),
+                          ),
+                          child: pageContent,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (isTapMode && activeSelection != null && selectionLayout != null)
-              Positioned.fill(
-                child: MushafSelectionOverlay(
-                  startRect: selectionLayout.startRect,
-                  endRect: selectionLayout.endRect,
-                  unionBounds: selectionLayout.unionBounds,
-                  pageWidth: screenSize.width,
-                  viewportHeight: screenSize.height,
-                  scrollController: _verticalScrollController,
-                  isDraggingHandle: _isDraggingHandle,
-                  overlappingObservation: overlapping,
-                  onHandleDragStart: _onHandleDragStart,
-                  onHandleDragUpdate: _onHandleDragUpdate,
-                  onHandleDragEnd: _onHandleDragEnd,
-                  onSelectType: _recordSelectionType,
-                  onRepeatExisting: overlapping != null
-                      ? () => _repeatOverlappingSelection(overlapping)
-                      : () {},
-                  onOpenNoteSheet: _pickObservationForSelection,
+              if (isTapMode &&
+                  activeSelection != null &&
+                  selectionLayout != null)
+                Positioned.fill(
+                  child: MushafSelectionOverlay(
+                    startRect: selectionLayout.startRect,
+                    endRect: selectionLayout.endRect,
+                    unionBounds: selectionLayout.unionBounds,
+                    pageWidth: contentWidth,
+                    viewportHeight: screenSize.height,
+                    scrollController: _verticalScrollController,
+                    isDraggingHandle: _isDraggingHandle,
+                    overlappingObservation: overlapping,
+                    onHandleDragStart: _onHandleDragStart,
+                    onHandleDragUpdate: _onHandleDragUpdate,
+                    onHandleDragEnd: _onHandleDragEnd,
+                    onSelectType: _recordSelectionType,
+                    onRepeatExisting: overlapping != null
+                        ? () => _repeatOverlappingSelection(overlapping)
+                        : () {},
+                    onOpenNoteSheet: _pickObservationForSelection,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

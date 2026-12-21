@@ -8,6 +8,21 @@ import 'mushaf_word_hit_tester.dart';
 
 /// Pure geometry and observation-matching helpers for [MushafPage] overlays.
 abstract final class MushafOverlayCalculator {
+  /// Trims the oversized vertical ascent/descent padding baked into QCF font
+  /// metrics so selection boxes, handle stems, and exact tap targets hug the
+  /// visible glyph line rather than colliding with adjacent lines.
+  static Rect trimGlyphLineRect(
+    Rect rect, {
+    double topFraction = 0.16,
+    double bottomFraction = 0.18,
+  }) {
+    if (rect.height <= 4.0) return rect;
+    final top = rect.top + rect.height * topFraction;
+    final bottom = rect.bottom - rect.height * bottomFraction;
+    if (bottom <= top) return rect;
+    return Rect.fromLTRB(rect.left, top, rect.right, bottom);
+  }
+
   /// Returns the latest observation in [observations] containing [pos], or `null`.
   static MemorizationObservation? matchObservationAt(
     List<MemorizationObservation> observations,
