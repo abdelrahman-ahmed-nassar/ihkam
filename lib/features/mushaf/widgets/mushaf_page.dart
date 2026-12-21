@@ -68,7 +68,8 @@ class MushafPage extends StatefulWidget {
   )? onFindOverlappingObservation;
   final ValueChanged<({int pageNumber, int surah, int verse})>?
       onSelectAyahTarget;
-  final ({int surah, int verse, int token})? highlightedAyah;
+  final ValueListenable<({int pageNumber, int surah, int verse, int token})?>?
+      highlightedAyahListenable;
   final ValueChanged<int>? onAyahHighlightCompleted;
   final ValueChanged<bool>? onSelectionActiveChanged;
   final WordSelectionMode selectionMode;
@@ -95,7 +96,7 @@ class MushafPage extends StatefulWidget {
     this.onSetMastered,
     this.onFindOverlappingObservation,
     this.onSelectAyahTarget,
-    this.highlightedAyah,
+    this.highlightedAyahListenable,
     this.onAyahHighlightCompleted,
     this.onSelectionActiveChanged,
     this.selectionMode = WordSelectionMode.tapHandles,
@@ -117,23 +118,16 @@ class MushafPageState extends State<MushafPage>
   ({Rect startRect, Rect endRect, Rect unionBounds})? _selectionLayout;
   WordPosition? _dragAnchor;
   bool _isDraggingHandle = false;
-  late final ValueNotifier<List<MemorizationObservation>> _observationsNotifier;
-  final ValueNotifier<List<MushafUnderlineSegment>> _underlineNotifier =
-      ValueNotifier(const []);
-  final ValueNotifier<List<Rect>> _maskNotifier = ValueNotifier(const []);
-  final ValueNotifier<List<Rect>> _selectionRectsNotifier =
-      ValueNotifier(const []);
-  final ValueNotifier<List<RRect>> _ayahHighlightRectsNotifier =
-      ValueNotifier(const []);
-  late final AnimationController _ayahHighlightController;
-  late final Animation<double> _ayahHighlightOpacity;
+  ValueNotifier<List<MemorizationObservation>>? _observationsNotifier;
+  ValueNotifier<List<MushafUnderlineSegment>>? _underlineNotifier;
+  ValueNotifier<List<Rect>>? _maskNotifier;
+  ValueNotifier<List<Rect>>? _selectionRectsNotifier;
+  ValueNotifier<List<RRect>>? _ayahHighlightRectsNotifier;
+  AnimationController? _ayahHighlightController;
+  Animation<double>? _ayahHighlightOpacity;
   int? _activeHighlightToken;
   int? _lastCompletedHighlightToken;
-  ({
-    List<InlineSpan> spans,
-    List<WordSpanEntry> wordEntries,
-    List<WordSpanEntry> verseEndEntries,
-  })? _cachedBuiltSpans;
+  List<InlineSpan>? _cachedBuiltSpans;
   Size? _cachedScreenSize;
   AppPalette? _cachedPalette;
   Map<String, List<WordIndexRange>> _gharibGlyphRanges = const {};
@@ -144,38 +138,7 @@ class MushafPageState extends State<MushafPage>
   void initState() {
     super.initState();
     _pageData = _buildPageData(widget.pageNumber);
-    _observationsNotifier = ValueNotifier(widget.observations);
-    _ayahHighlightController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    );
-    _ayahHighlightOpacity = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 10,
-      ),
-      TweenSequenceItem(
-        tween: ConstantTween(1.0),
-        weight: 55,
-      ),
-      TweenSequenceItem(
-        tween: Tween(begin: 1.0, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
-        weight: 35,
-      ),
-    ]).animate(_ayahHighlightController);
-    _ayahHighlightController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        final finishedToken = _activeHighlightToken;
-        _ayahHighlightRectsNotifier.value = const [];
-        _activeHighlightToken = null;
-        _lastCompletedHighlightToken = finishedToken;
-        if (finishedToken != null) {
-          widget.onAyahHighlightCompleted?.call(finishedToken);
-        }
-      }
-    });
+    widget.highlightedAyahListenable?.addListener(_onHighlightListenableChanged);
     if (widget.showGharib) {
       _loadGharibForPage();
     }
@@ -183,26 +146,26 @@ class MushafPageState extends State<MushafPage>
       _ensureTopicsLoaded();
     }
     _scheduleOverlayUpdate();
-    if (widget.highlightedAyah != null) {
-      _scheduleAyahHighlight(widget.highlightedAyah!);
-    }
+    _syncHighlightFromListenable();
   }
 
   @override
   void dispose() {
+    widget.highlightedAyahListenable
+        ?.removeListener(_onHighlightListenableChanged);
     if (_selection != null) {
       final notify = widget.onSelectionActiveChanged;
       if (notify != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => notify(false));
       }
     }
-    _ayahHighlightController.dispose();
-    _ayahHighlightRectsNotifier.dispose();
+    _ayahHighlightController?.dispose();
+    _ayahHighlightRectsNotifier?.dispose();
     _verticalScrollController.dispose();
-    _observationsNotifier.dispose();
-    _underlineNotifier.dispose();
-    _maskNotifier.dispose();
-    _selectionRectsNotifier.dispose();
+    _observationsNotifier?.dispose();
+    _underlineNotifier?.dispose();
+    _maskNotifier?.dispose();
+    _selectionRectsNotifier?.dispose();
     super.dispose();
   }
 
@@ -216,7 +179,18 @@ class MushafPageState extends State<MushafPage>
   @override
   void didUpdateWidget(covariant MushafPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.highlightedAyahListenable !=
+        widget.highlightedAyahListenable) {
+      oldWidget.highlightedAyahListenable
+          ?.removeListener(_onHighlightListenableChanged);
+      widget.highlightedAyahListenable
+          ?.addListener(_onHighlightListenableChanged);
+    }
+
     final pageChanged = oldWidget.pageNumber != widget.pageNumber;
+    final headerConfigChanged =
+        oldWidget.theme.showHeader != widget.theme.showHeader ||
+            oldWidget.theme.showBasmala != widget.theme.showBasmala;
     final gharibToggled = oldWidget.showGharib != widget.showGharib;
     final topicsToggled = oldWidget.showTopics != widget.showTopics ||
         oldWidget.topicsRepository != widget.topicsRepository;
@@ -236,15 +210,17 @@ class MushafPageState extends State<MushafPage>
 
     if (pageChanged) {
       _pageData = _buildPageData(widget.pageNumber);
-      _updateSelection(null);
+      _updateSelection(null, notifyBuildSafe: true);
       _clearAyahHighlight();
-      _hitTester.invalidate();
+      _hitTester.clearEntries();
       _gharibGlyphRanges = const {};
       if (widget.showGharib) {
         _loadGharibForPage();
       } else {
         _gharibLoadToken++;
       }
+    } else if (headerConfigChanged) {
+      _hitTester.clearEntries();
     } else if (gharibToggled) {
       if (widget.showGharib) {
         _loadGharibForPage();
@@ -255,11 +231,11 @@ class MushafPageState extends State<MushafPage>
     } else if (layoutChanged) {
       _hitTester.invalidate();
       if (_selection != null) {
-        _updateSelection(null);
+        _updateSelection(null, notifyBuildSafe: true);
       }
     } else if (oldWidget.selectionMode != widget.selectionMode &&
         _selection != null) {
-      _updateSelection(null);
+      _updateSelection(null, notifyBuildSafe: true);
     }
 
     if (topicsToggled && widget.showTopics) {
@@ -277,11 +253,11 @@ class MushafPageState extends State<MushafPage>
       _cachedBuiltSpans = null;
     }
 
-    if (observationsChanged) {
+    if (observationsChanged && _observationsNotifier != null) {
       final updated = widget.observations;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _observationsNotifier.value = updated;
+          _observationsNotifier?.value = updated;
         }
       });
     }
@@ -296,30 +272,106 @@ class MushafPageState extends State<MushafPage>
       _scheduleOverlayUpdate();
     }
 
-    final nextHighlight = widget.highlightedAyah;
-    if (nextHighlight != null &&
-        nextHighlight.token != _activeHighlightToken &&
-        nextHighlight.token != _lastCompletedHighlightToken) {
-      _scheduleAyahHighlight(nextHighlight);
-    } else if (nextHighlight == null && _activeHighlightToken != null) {
+    if (pageChanged ||
+        oldWidget.highlightedAyahListenable !=
+            widget.highlightedAyahListenable) {
+      _syncHighlightFromListenable();
+    }
+  }
+
+  void _ensureHitTesterEntries() {
+    if (_hitTester.hasEntries) return;
+    final entries = buildQcfHitTestEntries(
+      pageData: _pageData,
+      theme: widget.theme,
+    );
+    _hitTester.setEntries(entries.wordEntries, entries.verseEndEntries);
+  }
+
+  ValueNotifier<List<MushafUnderlineSegment>> _ensureUnderlineNotifier() =>
+      _underlineNotifier ??= ValueNotifier(const []);
+
+  ValueNotifier<List<Rect>> _ensureMaskNotifier() =>
+      _maskNotifier ??= ValueNotifier(const []);
+
+  ValueNotifier<List<Rect>> _ensureSelectionRectsNotifier() =>
+      _selectionRectsNotifier ??= ValueNotifier(const []);
+
+  void _ensureHighlightController() {
+    if (_ayahHighlightController != null) return;
+    _ayahHighlightRectsNotifier = ValueNotifier(const []);
+    final controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
+    _ayahHighlightOpacity = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 0.0, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 10,
+      ),
+      TweenSequenceItem(
+        tween: ConstantTween(1.0),
+        weight: 55,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 35,
+      ),
+    ]).animate(controller);
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        final finishedToken = _activeHighlightToken;
+        _ayahHighlightRectsNotifier?.value = const [];
+        _activeHighlightToken = null;
+        _lastCompletedHighlightToken = finishedToken;
+        if (finishedToken != null) {
+          widget.onAyahHighlightCompleted?.call(finishedToken);
+        }
+      }
+    });
+    _ayahHighlightController = controller;
+  }
+
+  void _onHighlightListenableChanged() {
+    if (!mounted) return;
+    _syncHighlightFromListenable();
+  }
+
+  void _syncHighlightFromListenable() {
+    final target = widget.highlightedAyahListenable?.value;
+    if (target != null && target.pageNumber == widget.pageNumber) {
+      if (target.token != _activeHighlightToken &&
+          target.token != _lastCompletedHighlightToken) {
+        _scheduleAyahHighlight((
+          surah: target.surah,
+          verse: target.verse,
+          token: target.token,
+        ));
+      }
+    } else if (_activeHighlightToken != null) {
       _clearAyahHighlight();
     }
   }
 
   void _clearAyahHighlight() {
     _activeHighlightToken = null;
-    _ayahHighlightController.stop();
-    if (_ayahHighlightRectsNotifier.value.isNotEmpty) {
-      _ayahHighlightRectsNotifier.value = const [];
+    _ayahHighlightController?.stop();
+    if (_ayahHighlightRectsNotifier?.value.isNotEmpty ?? false) {
+      _ayahHighlightRectsNotifier!.value = const [];
     }
   }
 
   void _scheduleAyahHighlight(
     ({int surah, int verse, int token}) target,
   ) {
+    final wasCreated = _ayahHighlightController == null;
+    _ensureHighlightController();
     _activeHighlightToken = target.token;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _activeHighlightToken != target.token) return;
+      _ensureHitTesterEntries();
       final wordBoxes = _hitTester.getWordBoxes(textKey: _textKey);
       final verseEndBoxes = _hitTester.getVerseEndBoxes(textKey: _textKey);
       final rrects = MushafOverlayCalculator.computeAyahHighlightRRects(
@@ -334,9 +386,12 @@ class MushafPageState extends State<MushafPage>
         widget.onAyahHighlightCompleted?.call(target.token);
         return;
       }
+      if (wasCreated) {
+        setState(() {});
+      }
       _scrollAyahIntoViewIfNeeded(rrects);
-      _ayahHighlightRectsNotifier.value = rrects;
-      _ayahHighlightController.forward(from: 0.0);
+      _ayahHighlightRectsNotifier!.value = rrects;
+      _ayahHighlightController!.forward(from: 0.0);
     });
   }
 
@@ -447,40 +502,42 @@ class MushafPageState extends State<MushafPage>
             (widget.showGharib && _gharibGlyphRanges.isNotEmpty));
     final needMask = widget.maskUnrevealedAyahs;
 
-    if (!needUnderline && _underlineNotifier.value.isNotEmpty) {
+    if (!needUnderline && (_underlineNotifier?.value.isNotEmpty ?? false)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _underlineNotifier.value = const [];
+        if (mounted) _underlineNotifier?.value = const [];
       });
     }
-    if (!needMask && _maskNotifier.value.isNotEmpty) {
+    if (!needMask && (_maskNotifier?.value.isNotEmpty ?? false)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _maskNotifier.value = const [];
+        if (mounted) _maskNotifier?.value = const [];
       });
     }
     if (!needUnderline && !needMask) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _ensureHitTesterEntries();
       final boxes = _hitTester.getWordBoxes(textKey: _textKey);
       if (boxes.isEmpty) {
-        if (_underlineNotifier.value.isNotEmpty) {
-          _underlineNotifier.value = const [];
+        if (_underlineNotifier?.value.isNotEmpty ?? false) {
+          _underlineNotifier!.value = const [];
         }
-        if (_maskNotifier.value.isNotEmpty) {
-          _maskNotifier.value = const [];
+        if (_maskNotifier?.value.isNotEmpty ?? false) {
+          _maskNotifier!.value = const [];
         }
         return;
       }
 
       if (needMask) {
-        _maskNotifier.value = MushafOverlayCalculator.computeMaskRects(
+        _ensureMaskNotifier().value = MushafOverlayCalculator.computeMaskRects(
           boxes: boxes,
           isAyahRevealed: _isAyahRevealed,
         );
       }
 
       if (!needUnderline) return;
-      _underlineNotifier.value = MushafOverlayCalculator.computeUnderlineSegments(
+      _ensureUnderlineNotifier().value =
+          MushafOverlayCalculator.computeUnderlineSegments(
         boxes: boxes,
         observations: widget.observations,
         showGharib: widget.showGharib,
@@ -576,6 +633,7 @@ class MushafPageState extends State<MushafPage>
     final pageRect = _visiblePageGlobalRect();
     if (pageRect == null) return null;
 
+    _ensureHitTesterEntries();
     final boxes = _hitTester.getVerseEndBoxes(textKey: _textKey);
     if (boxes.isEmpty) return null;
 
@@ -611,6 +669,7 @@ class MushafPageState extends State<MushafPage>
     final pageRect = _visiblePageGlobalRect();
     if (pageRect == null) return null;
 
+    _ensureHitTesterEntries();
     final boxes = _hitTester.getWordBoxes(textKey: _textKey);
     if (boxes.isEmpty) return null;
 
@@ -689,32 +748,52 @@ class MushafPageState extends State<MushafPage>
     return (fontSize: fontSize, lineHeightMultiplier: lineHeightMultiplier);
   }
 
-  void _updateSelection(WordSelectionRange? next) {
+  void _updateSelection(
+    WordSelectionRange? next, {
+    bool notifyBuildSafe = false,
+  }) {
     final isTapMode = widget.selectionMode == WordSelectionMode.tapHandles;
     final wasActive = _selection != null;
     _selection = next;
     if (next == null) {
       _dragAnchor = null;
       _isDraggingHandle = false;
-      if (_selectionRectsNotifier.value.isNotEmpty) {
-        _selectionRectsNotifier.value = const [];
+      if (_selectionRectsNotifier?.value.isNotEmpty ?? false) {
+        _selectionRectsNotifier!.value = const [];
       }
       if (_selectionLayout != null) {
-        setState(() => _selectionLayout = null);
+        if (notifyBuildSafe) {
+          _selectionLayout = null;
+        } else {
+          setState(() => _selectionLayout = null);
+        }
       }
       if (wasActive && isTapMode) {
-        widget.onSelectionActiveChanged?.call(false);
+        final onChanged = widget.onSelectionActiveChanged;
+        if (onChanged != null) {
+          if (notifyBuildSafe) {
+            WidgetsBinding.instance
+                .addPostFrameCallback((_) => onChanged(false));
+          } else {
+            onChanged(false);
+          }
+        }
       }
       return;
     }
 
+    _ensureHitTesterEntries();
     final boxes = _hitTester.getWordBoxes(textKey: _textKey);
     if (!isTapMode) {
-      _selectionRectsNotifier.value = [
+      final rects = [
         for (final box in boxes)
           if (next.contains(box.position))
             MushafOverlayCalculator.trimGlyphLineRect(box.rect),
       ];
+      if (!wasActive) {
+        setState(() {});
+      }
+      _ensureSelectionRectsNotifier().value = rects;
       return;
     }
 
@@ -726,7 +805,9 @@ class MushafPageState extends State<MushafPage>
       _selection = null;
       _dragAnchor = null;
       _isDraggingHandle = false;
-      _selectionRectsNotifier.value = const [];
+      if (_selectionRectsNotifier?.value.isNotEmpty ?? false) {
+        _selectionRectsNotifier!.value = const [];
+      }
       if (_selectionLayout != null) {
         setState(() => _selectionLayout = null);
       }
@@ -744,7 +825,7 @@ class MushafPageState extends State<MushafPage>
     for (var i = 1; i < rects.length; i++) {
       union = union.expandToInclude(rects[i]);
     }
-    _selectionRectsNotifier.value = rects;
+    _ensureSelectionRectsNotifier().value = rects;
     setState(() {
       _selectionLayout = (
         startRect: rects.first,
@@ -786,6 +867,7 @@ class MushafPageState extends State<MushafPage>
   void _onHandleDragUpdate(Offset globalPosition) {
     final anchor = _dragAnchor;
     if (anchor == null) return;
+    _ensureHitTesterEntries();
     final word = _hitTester.hitTest(
       textKey: _textKey,
       globalPosition: globalPosition,
@@ -889,6 +971,7 @@ class MushafPageState extends State<MushafPage>
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
+    _ensureHitTesterEntries();
     final word = _hitTester.hitTest(
       textKey: _textKey,
       globalPosition: details.globalPosition,
@@ -901,6 +984,7 @@ class MushafPageState extends State<MushafPage>
   void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     final sel = _selection;
     if (sel == null) return;
+    _ensureHitTesterEntries();
     final word = _hitTester.hitTest(
       textKey: _textKey,
       globalPosition: details.globalPosition,
@@ -1032,18 +1116,22 @@ class MushafPageState extends State<MushafPage>
       return;
     }
 
+    _ensureHitTesterEntries();
     final ayah = _hitTester.hitTestAyah(
       textKey: _textKey,
       globalPosition: details.globalPosition,
     );
     if (ayah != null) {
       if (!_isAyahRevealed(ayah.surah, ayah.verse)) return;
+      final obsNotifier = _observationsNotifier ??=
+          ValueNotifier<List<MemorizationObservation>>(widget.observations);
+      obsNotifier.value = widget.observations;
       final target = await showAyahDetailSheet(
         context: context,
         pageNumber: widget.pageNumber,
         surah: ayah.surah,
         verse: ayah.verse,
-        observationsListenable: _observationsNotifier,
+        observationsListenable: obsNotifier,
         onUpdateObservation: widget.onUpdateObservation,
         onDeleteObservation: widget.onDeleteObservation,
         onIncrementRepeat: widget.onIncrementRepeat,
@@ -1067,6 +1155,40 @@ class MushafPageState extends State<MushafPage>
     _updateSelection(WordSelectionRange.single(word));
   }
 
+  bool _hasPageLevelWordStyling(AppPalette palette) {
+    if (widget.maskUnrevealedAyahs || widget.showTopics) return true;
+    if (widget.displayMode != ObservationDisplayMode.off &&
+        (widget.observations.isNotEmpty ||
+            (widget.showGharib && _gharibGlyphRanges.isNotEmpty))) {
+      return true;
+    }
+    return false;
+  }
+
+  bool _verseNeedsPerWordStyling(int surah, int verse, AppPalette palette) {
+    if (widget.maskUnrevealedAyahs && !_isAyahRevealed(surah, verse)) {
+      return true;
+    }
+    if (widget.showTopics &&
+        _topicBackgroundColor(surah, verse, palette) != null) {
+      return true;
+    }
+    if (widget.displayMode != ObservationDisplayMode.off) {
+      if (widget.showGharib &&
+          _gharibGlyphRanges.containsKey('$surah:$verse')) {
+        return true;
+      }
+      for (final obs in widget.observations) {
+        final afterStart = obs.start.surah < surah ||
+            (obs.start.surah == surah && obs.start.verse <= verse);
+        final beforeEnd = obs.end.surah > surah ||
+            (obs.end.surah == surah && obs.end.verse >= verse);
+        if (afterStart && beforeEnd) return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.pageNumber < 1 || widget.pageNumber > totalPagesCount) {
@@ -1084,50 +1206,82 @@ class MushafPageState extends State<MushafPage>
         _cachedPalette != palette) {
       _cachedScreenSize = screenSize;
       _cachedPalette = palette;
+      final hasStyling = _hasPageLevelWordStyling(palette);
       _cachedBuiltSpans = buildQcfPageSpans(
         context: context,
         pageData: _pageData,
         theme: widget.theme,
         sp: widget.sp,
         h: widget.h,
+        verseNeedsPerWordStyling: hasStyling
+            ? (surah, verse) => _verseNeedsPerWordStyling(surah, verse, palette)
+            : (_, _) => false,
         wordHighlightStyle: (pos) => _highlightStyleForWord(pos, palette),
         verseEndHighlightStyle: (surah, verse, wordCount) =>
             _highlightStyleForVerseEnd(surah, verse, wordCount, palette),
       );
-      _hitTester.setEntries(
-        _cachedBuiltSpans!.wordEntries,
-        _cachedBuiltSpans!.verseEndEntries,
-      );
     }
-    final built = _cachedBuiltSpans!;
 
-    Widget pageContent = CustomPaint(
-      painter: MushafDottedUnderlinePainter(
-        segmentsListenable: _underlineNotifier,
-      ),
-      child: Text.rich(
-        TextSpan(children: built.spans),
-        key: _textKey,
-        locale: const Locale('ar'),
-        textAlign: TextAlign.center,
-        textDirection: TextDirection.rtl,
-        style: TextStyle(
-          fontFamily: _pageData.pageFont,
-          package: 'qcf_quran',
-          fontSize: textMetrics.fontSize,
-          color: widget.theme.verseTextColor,
-          height: textMetrics.lineHeightMultiplier,
-          letterSpacing: widget.theme.letterSpacing,
-          wordSpacing: widget.theme.wordSpacing,
-        ),
+    Widget pageContent = Text.rich(
+      TextSpan(children: _cachedBuiltSpans!),
+      key: _textKey,
+      locale: const Locale('ar'),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.rtl,
+      style: TextStyle(
+        fontFamily: _pageData.pageFont,
+        package: 'qcf_quran',
+        fontSize: textMetrics.fontSize,
+        color: widget.theme.verseTextColor,
+        height: textMetrics.lineHeightMultiplier,
+        letterSpacing: widget.theme.letterSpacing,
+        wordSpacing: widget.theme.wordSpacing,
       ),
     );
+
+    final showUnderline =
+        widget.displayMode == ObservationDisplayMode.underline &&
+            (widget.observations.isNotEmpty ||
+                (widget.showGharib && _gharibGlyphRanges.isNotEmpty));
+    if (showUnderline) {
+      pageContent = CustomPaint(
+        painter: MushafDottedUnderlinePainter(
+          segmentsListenable: _ensureUnderlineNotifier(),
+        ),
+        child: pageContent,
+      );
+    }
 
     if (widget.maskUnrevealedAyahs) {
       pageContent = CustomPaint(
         painter: MushafWordMaskPainter(
-          rectsListenable: _maskNotifier,
+          rectsListenable: _ensureMaskNotifier(),
           color: palette.borderSubtle.withValues(alpha: 0.52),
+        ),
+        child: pageContent,
+      );
+    }
+
+    if (_selection != null) {
+      pageContent = CustomPaint(
+        painter: MushafSelectionPainter(
+          rectsListenable: _ensureSelectionRectsNotifier(),
+          color: Color.alphaBlend(
+            palette.selectionTint,
+            palette.paperBg,
+          ),
+        ),
+        child: pageContent,
+      );
+    }
+
+    if (_ayahHighlightController != null &&
+        _ayahHighlightRectsNotifier != null) {
+      pageContent = CustomPaint(
+        painter: MushafAyahHighlightPainter(
+          rectsListenable: _ayahHighlightRectsNotifier!,
+          opacity: _ayahHighlightOpacity!,
+          color: palette.accentGreen.withValues(alpha: 0.25),
         ),
         child: pageContent,
       );
@@ -1141,75 +1295,54 @@ class MushafPageState extends State<MushafPage>
             ? _findOverlappingForSelection(activeSelection)
             : null;
 
-    return Scrollbar(
+    return SingleChildScrollView(
       controller: _verticalScrollController,
-      child: SingleChildScrollView(
-        controller: _verticalScrollController,
-        primary: false,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTapUp: _onTapUp,
-                onLongPressStart: isTapMode ? null : _onLongPressStart,
-                onLongPressMoveUpdate:
-                    isTapMode ? null : _onLongPressMoveUpdate,
-                onLongPressEnd: isTapMode ? null : _onLongPressEnd,
-                onLongPressCancel: isTapMode ? null : _onLongPressCancel,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: screenSize.height),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: MushafAyahHighlightPainter(
-                          rectsListenable: _ayahHighlightRectsNotifier,
-                          opacity: _ayahHighlightOpacity,
-                          color: palette.accentGreen.withValues(alpha: 0.25),
-                        ),
-                        child: CustomPaint(
-                          painter: MushafSelectionPainter(
-                            rectsListenable: _selectionRectsNotifier,
-                            color: Color.alphaBlend(
-                              palette.selectionTint,
-                              palette.paperBg,
-                            ),
-                          ),
-                          child: pageContent,
-                        ),
-                      ),
-                    ),
-                  ),
+      primary: false,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapUp: _onTapUp,
+              onLongPressStart: isTapMode ? null : _onLongPressStart,
+              onLongPressMoveUpdate:
+                  isTapMode ? null : _onLongPressMoveUpdate,
+              onLongPressEnd: isTapMode ? null : _onLongPressEnd,
+              onLongPressCancel: isTapMode ? null : _onLongPressCancel,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: screenSize.height),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: pageContent,
                 ),
               ),
-              if (isTapMode &&
-                  activeSelection != null &&
-                  selectionLayout != null)
-                Positioned.fill(
-                  child: MushafSelectionOverlay(
-                    startRect: selectionLayout.startRect,
-                    endRect: selectionLayout.endRect,
-                    unionBounds: selectionLayout.unionBounds,
-                    pageWidth: contentWidth,
-                    viewportHeight: screenSize.height,
-                    scrollController: _verticalScrollController,
-                    isDraggingHandle: _isDraggingHandle,
-                    overlappingObservation: overlapping,
-                    onHandleDragStart: _onHandleDragStart,
-                    onHandleDragUpdate: _onHandleDragUpdate,
-                    onHandleDragEnd: _onHandleDragEnd,
-                    onSelectType: _recordSelectionType,
-                    onRepeatExisting: overlapping != null
-                        ? () => _repeatOverlappingSelection(overlapping)
-                        : () {},
-                    onOpenNoteSheet: _pickObservationForSelection,
-                  ),
+            ),
+            if (isTapMode &&
+                activeSelection != null &&
+                selectionLayout != null)
+              Positioned.fill(
+                child: MushafSelectionOverlay(
+                  startRect: selectionLayout.startRect,
+                  endRect: selectionLayout.endRect,
+                  unionBounds: selectionLayout.unionBounds,
+                  pageWidth: contentWidth,
+                  viewportHeight: screenSize.height,
+                  scrollController: _verticalScrollController,
+                  isDraggingHandle: _isDraggingHandle,
+                  overlappingObservation: overlapping,
+                  onHandleDragStart: _onHandleDragStart,
+                  onHandleDragUpdate: _onHandleDragUpdate,
+                  onHandleDragEnd: _onHandleDragEnd,
+                  onSelectType: _recordSelectionType,
+                  onRepeatExisting: overlapping != null
+                      ? () => _repeatOverlappingSelection(overlapping)
+                      : () {},
+                  onOpenNoteSheet: _pickObservationForSelection,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

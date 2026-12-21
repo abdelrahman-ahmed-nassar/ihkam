@@ -390,7 +390,9 @@ class MushafObservationController extends ChangeNotifier {
   Future<void> saveLastPage(int page) => _preferencesStore.saveLastPage(page);
 
   void preloadAround(int page) {
-    loadPage(page);
+    if (!_observationsByPage.containsKey(page)) {
+      loadPage(page);
+    }
     if (page > 1 && !_observationsByPage.containsKey(page - 1)) {
       loadPage(page - 1);
     }

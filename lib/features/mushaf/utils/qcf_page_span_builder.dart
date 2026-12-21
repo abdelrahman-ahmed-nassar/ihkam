@@ -24,6 +24,7 @@ class QcfPageVerse {
   final bool showHeaderAndBasmala;
   final bool isFirstVerseOnPage;
   final List<String> tokens;
+  final String plainBodyText;
   final String verseNumberQcf;
   final bool hasTrailingNewline;
 
@@ -33,6 +34,7 @@ class QcfPageVerse {
     required this.showHeaderAndBasmala,
     required this.isFirstVerseOnPage,
     required this.tokens,
+    required this.plainBodyText,
     required this.verseNumberQcf,
     this.hasTrailingNewline = false,
   });
@@ -42,7 +44,6 @@ class QcfPageVerse {
 /// O(6236) scans of `quranText` during drag selection.
 class QcfPageData {
   static final Map<int, QcfPageData> _cache = {};
-  static final Set<int> _warmedFonts = {};
 
   final int pageNumber;
   final String pageFont;
@@ -63,29 +64,6 @@ class QcfPageData {
       );
     }
     return _cache.putIfAbsent(pageNumber, () => _buildForPage(pageNumber));
-  }
-
-  /// Precomputes [QcfPageData] and triggers async font loading for
-  /// [pageNumber] so upcoming swipes do not stall on first mount.
-  static void prewarm(int pageNumber) {
-    if (pageNumber < 1 || pageNumber > totalPagesCount) return;
-    final data = QcfPageData.forPage(pageNumber);
-    if (!_warmedFonts.add(pageNumber)) return;
-    final sample = data.verses.isNotEmpty && data.verses.first.tokens.isNotEmpty
-        ? data.verses.first.tokens.first
-        : '\u0020';
-    final painter = TextPainter(
-      text: TextSpan(
-        text: sample,
-        style: TextStyle(
-          fontFamily: data.pageFont,
-          package: 'qcf_quran',
-          fontSize: 20,
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout();
-    painter.dispose();
   }
 
   static QcfPageData _buildForPage(int pageNumber) {
@@ -112,16 +90,29 @@ class QcfPageData {
         final qcfText = withoutNewline.isNotEmpty
             ? withoutNewline.substring(0, withoutNewline.length - 1)
             : '';
+        final isFirstVerseOnPage = r == ranges.first && v == firstStart;
         final tokens = <String>[
           for (final rune in qcfText.runes) String.fromCharCode(rune),
         ];
+        final plainBuffer = StringBuffer();
+        var wordIdx = 0;
+        for (final ch in tokens) {
+          plainBuffer.write(ch);
+          if (ch != '\n') {
+            wordIdx += 1;
+            if (isFirstVerseOnPage && wordIdx == 1) {
+              plainBuffer.write('\u200A');
+            }
+          }
+        }
         verses.add(
           QcfPageVerse(
             surah: surah,
             verse: v,
             showHeaderAndBasmala: v == start && v == 1,
-            isFirstVerseOnPage: r == ranges.first && v == firstStart,
+            isFirstVerseOnPage: isFirstVerseOnPage,
             tokens: tokens,
+            plainBodyText: plainBuffer.toString(),
             verseNumberQcf: verseNumberQcf,
             hasTrailingNewline: hasTrailingNewline,
           ),
@@ -137,31 +128,53 @@ class QcfPageData {
   }
 }
 
-/// Builds per-word QCF [InlineSpan]s and hit-test [WordSpanEntry] offsets from
-/// cached [pageData].
-({
-  List<InlineSpan> spans,
-  List<WordSpanEntry> wordEntries,
-  List<WordSpanEntry> verseEndEntries,
-}) buildQcfPageSpans({
+/// Builds QCF [InlineSpan]s from cached [pageData], skipping per-word span
+/// iteration for verses without active styling.
+List<InlineSpan> buildQcfPageSpans({
   required BuildContext context,
   required QcfPageData pageData,
   required QcfThemeData theme,
   required double sp,
   required double h,
+  bool Function(int surah, int verse)? verseNeedsPerWordStyling,
   required TextStyle? Function(WordPosition pos) wordHighlightStyle,
   required TextStyle? Function(int surah, int verse, int wordCount)
       verseEndHighlightStyle,
 }) {
-  final screenSize = MediaQuery.of(context).size;
+  final screenSize = MediaQuery.sizeOf(context);
   final spans = <InlineSpan>[];
-  final wordEntries = <WordSpanEntry>[];
-  final verseEndEntries = <WordSpanEntry>[];
-  var offset = 0;
 
   if (pageData.pageNumber == 1 || pageData.pageNumber == 2) {
     spans.add(WidgetSpan(child: SizedBox(height: screenSize.height * .175)));
-    offset += 1;
+  }
+
+  final buffer = StringBuffer();
+  TextStyle? bufferStyle;
+  var hasBufferedText = false;
+
+  void flushBuffer() {
+    if (!hasBufferedText) return;
+    spans.add(
+      TextSpan(
+        text: buffer.toString(),
+        style: bufferStyle,
+      ),
+    );
+    buffer.clear();
+    bufferStyle = null;
+    hasBufferedText = false;
+  }
+
+  void appendStyledText(String text, TextStyle? style) {
+    if (text.isEmpty) return;
+    if (hasBufferedText && bufferStyle == style) {
+      buffer.write(text);
+      return;
+    }
+    flushBuffer();
+    buffer.write(text);
+    bufferStyle = style;
+    hasBufferedText = true;
   }
 
   for (var i = 0; i < pageData.verses.length; i++) {
@@ -170,16 +183,17 @@ class QcfPageData {
         i + 1 < pageData.verses.length ? pageData.verses[i + 1] : null;
     if (verse.showHeaderAndBasmala) {
       if (theme.showHeader) {
+        flushBuffer();
         spans.add(
           WidgetSpan(
             child: HeaderWidget(suraNumber: verse.surah, theme: theme),
           ),
         );
-        offset += 1;
       }
       if (theme.showBasmala &&
           pageData.pageNumber != 1 &&
           pageData.pageNumber != 187) {
+        flushBuffer();
         const basmalaText = " ﱁ  ﱂﱃﱄ\n";
         spans.add(
           TextSpan(
@@ -194,76 +208,45 @@ class QcfPageData {
             ),
           ),
         );
-        offset += basmalaText.length;
       }
     }
 
+    final needsWordStyling =
+        verseNeedsPerWordStyling?.call(verse.surah, verse.verse) ?? true;
     var wordIdx = 0;
-    final buffer = StringBuffer();
-    TextStyle? bufferStyle;
-    var hasBufferedText = false;
-
-    void flushBuffer() {
-      if (!hasBufferedText) return;
-      spans.add(
-        TextSpan(
-          text: buffer.toString(),
-          style: bufferStyle,
-        ),
-      );
-      buffer.clear();
-      bufferStyle = null;
-      hasBufferedText = false;
-    }
-
-    void appendStyledText(String text, TextStyle? style) {
-      if (hasBufferedText && bufferStyle == style) {
-        buffer.write(text);
-        return;
+    if (!needsWordStyling) {
+      appendStyledText(verse.plainBodyText, null);
+      for (final ch in verse.tokens) {
+        if (ch != '\n') wordIdx += 1;
       }
-      flushBuffer();
-      buffer.write(text);
-      bufferStyle = style;
-      hasBufferedText = true;
-    }
+    } else {
+      for (final ch in verse.tokens) {
+        if (ch == '\n') {
+          appendStyledText('\n', null);
+          continue;
+        }
 
-    for (final ch in verse.tokens) {
-      if (ch == '\n') {
-        appendStyledText('\n', null);
-        offset += 1;
-        continue;
-      }
-
-      final pos = WordPosition(
-        surah: verse.surah,
-        verse: verse.verse,
-        wordIndex: wordIdx,
-      );
-      final wordStyle = wordHighlightStyle(pos);
-
-      wordEntries.add(
-        WordSpanEntry(
-          startOffset: offset,
-          endOffset: offset + ch.length,
-          position: pos,
-        ),
-      );
-      appendStyledText(ch, wordStyle);
-      offset += ch.length;
-      wordIdx += 1;
-
-      if (verse.isFirstVerseOnPage && wordIdx == 1) {
-        final nextPos = WordPosition(
+        final pos = WordPosition(
           surah: verse.surah,
           verse: verse.verse,
-          wordIndex: 1,
+          wordIndex: wordIdx,
         );
-        final hairSpaceStyle =
-            wordStyle != null && wordHighlightStyle(nextPos) == wordStyle
-                ? wordStyle
-                : null;
-        appendStyledText('\u200A', hairSpaceStyle);
-        offset += 1;
+        final wordStyle = wordHighlightStyle(pos);
+        appendStyledText(ch, wordStyle);
+        wordIdx += 1;
+
+        if (verse.isFirstVerseOnPage && wordIdx == 1) {
+          final nextPos = WordPosition(
+            surah: verse.surah,
+            verse: verse.verse,
+            wordIndex: 1,
+          );
+          final hairSpaceStyle =
+              wordStyle != null && wordHighlightStyle(nextPos) == wordStyle
+                  ? wordStyle
+                  : null;
+          appendStyledText('\u200A', hairSpaceStyle);
+        }
       }
     }
     flushBuffer();
@@ -272,7 +255,6 @@ class QcfPageData {
         verseEndHighlightStyle(verse.surah, verse.verse, wordIdx);
     final effectiveVerseEndBg =
         theme.verseNumberBackgroundColor ?? verseEndStyle?.backgroundColor;
-    final verseEndStart = offset;
     spans.add(
       TextSpan(
         text: verse.verseNumberQcf,
@@ -292,6 +274,81 @@ class QcfPageData {
         ),
       ),
     );
+
+    // qcfData encodes a trailing '\n' after the ayah marker when a Mushaf line
+    // ends on that marker. Skip it at page end or right before a surah header
+    // (which already renders as a full-width WidgetSpan).
+    final nextHasHeader =
+        nextVerse != null && nextVerse.showHeaderAndBasmala && theme.showHeader;
+    if (verse.hasTrailingNewline && nextVerse != null && !nextHasHeader) {
+      spans.add(const TextSpan(text: '\n'));
+    }
+  }
+
+  return spans;
+}
+
+/// Builds UTF-16 offset [WordSpanEntry] tables lazily for hit-testing and
+/// overlay geometry, matching the exact span offsets produced by
+/// [buildQcfPageSpans].
+({
+  List<WordSpanEntry> wordEntries,
+  List<WordSpanEntry> verseEndEntries,
+}) buildQcfHitTestEntries({
+  required QcfPageData pageData,
+  required QcfThemeData theme,
+}) {
+  final wordEntries = <WordSpanEntry>[];
+  final verseEndEntries = <WordSpanEntry>[];
+  var offset = 0;
+
+  if (pageData.pageNumber == 1 || pageData.pageNumber == 2) {
+    offset += 1;
+  }
+
+  for (var i = 0; i < pageData.verses.length; i++) {
+    final verse = pageData.verses[i];
+    final nextVerse =
+        i + 1 < pageData.verses.length ? pageData.verses[i + 1] : null;
+    if (verse.showHeaderAndBasmala) {
+      if (theme.showHeader) {
+        offset += 1;
+      }
+      if (theme.showBasmala &&
+          pageData.pageNumber != 1 &&
+          pageData.pageNumber != 187) {
+        const basmalaText = " ﱁ  ﱂﱃﱄ\n";
+        offset += basmalaText.length;
+      }
+    }
+
+    var wordIdx = 0;
+    for (final ch in verse.tokens) {
+      if (ch == '\n') {
+        offset += 1;
+        continue;
+      }
+      final pos = WordPosition(
+        surah: verse.surah,
+        verse: verse.verse,
+        wordIndex: wordIdx,
+      );
+      wordEntries.add(
+        WordSpanEntry(
+          startOffset: offset,
+          endOffset: offset + ch.length,
+          position: pos,
+        ),
+      );
+      offset += ch.length;
+      wordIdx += 1;
+
+      if (verse.isFirstVerseOnPage && wordIdx == 1) {
+        offset += 1;
+      }
+    }
+
+    final verseEndStart = offset;
     offset += verse.verseNumberQcf.length;
     verseEndEntries.add(
       WordSpanEntry(
@@ -305,19 +362,14 @@ class QcfPageData {
       ),
     );
 
-    // qcfData encodes a trailing '\n' after the ayah marker when a Mushaf line
-    // ends on that marker. Skip it at page end or right before a surah header
-    // (which already renders as a full-width WidgetSpan).
     final nextHasHeader =
         nextVerse != null && nextVerse.showHeaderAndBasmala && theme.showHeader;
     if (verse.hasTrailingNewline && nextVerse != null && !nextHasHeader) {
-      spans.add(const TextSpan(text: '\n'));
       offset += 1;
     }
   }
 
   return (
-    spans: spans,
     wordEntries: wordEntries,
     verseEndEntries: verseEndEntries,
   );

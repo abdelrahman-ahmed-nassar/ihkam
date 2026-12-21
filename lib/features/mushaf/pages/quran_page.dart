@@ -19,9 +19,7 @@ import '../../memorization/pages/sessions_history_page.dart';
 import '../../memorization/widgets/session_sheets.dart';
 import '../controllers/mushaf_observation_controller.dart';
 import '../data/bookmark_repository.dart';
-import '../data/gharib_repository.dart';
 import '../models/word_selection_mode.dart';
-import '../utils/qcf_page_span_builder.dart';
 import '../widgets/ayah_detail_sheet.dart';
 import '../widgets/index_sheet/quran_index_sheet.dart';
 import '../widgets/mushaf_page.dart';
@@ -67,7 +65,6 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
   final GlobalKey _tourMenuKey = GlobalKey();
   final GlobalKey _tourBookmarkKey = GlobalKey();
   final GlobalKey _tourMushafBodyKey = GlobalKey();
-  final Map<int, GlobalKey<MushafPageState>> _pageKeys = {};
   OverlayEntry? _tourOverlayEntry;
   late final ValueNotifier<int> _currentPageNotifier;
   late final PageController _pageController;
@@ -113,27 +110,6 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
       if (mounted) {
         AppUpdateChecker.checkInBackground(context);
         _maybeStartTour();
-        _prewarmAdjacentPages(initialPage);
-      }
-    });
-  }
-
-  void _prewarmAdjacentPages(int page) {
-    for (final neighbor in [page + 1, page - 1]) {
-      if (neighbor < 1 || neighbor > totalPagesCount) continue;
-      QcfPageData.prewarm(neighbor);
-      if (_controller.showGharib) {
-        GharibRepository.instance.getGlyphRangesForPage(
-          QcfPageData.forPage(neighbor),
-        );
-      }
-    }
-  }
-
-  void _schedulePrewarmAround(int page) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_isPageScrolling) {
-        _prewarmAdjacentPages(page);
       }
     });
   }
@@ -142,9 +118,9 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     final settledPage = _pendingSettledPage;
     if (settledPage == null) return;
     _pendingSettledPage = null;
+    _currentPageNotifier.value = settledPage;
     _controller.saveLastPage(settledPage);
     _controller.preloadAround(settledPage);
-    _schedulePrewarmAround(settledPage);
   }
 
   @override
@@ -435,11 +411,29 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
         mushafBodyKey: _tourMushafBodyKey,
         selectionMode: selectionMode,
         ayahNumberRectResolver: () =>
-            _pageKeys[_currentPage]?.currentState?.findTourAyahNumberGlobalRect(),
+            _currentMushafPageState()?.findTourAyahNumberGlobalRect(),
         wordPhraseRectResolver: () =>
-            _pageKeys[_currentPage]?.currentState?.findTourWordPhraseGlobalRect(),
+            _currentMushafPageState()?.findTourWordPhraseGlobalRect(),
       ),
     );
+  }
+
+  MushafPageState? _currentMushafPageState() {
+    MushafPageState? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement && element.state is MushafPageState) {
+        final state = element.state as MushafPageState;
+        if (state.widget.pageNumber == _currentPage) {
+          found = state;
+          return;
+        }
+      }
+      element.visitChildren(visit);
+    }
+
+    _tourMushafBodyKey.currentContext?.visitChildElements(visit);
+    return found;
   }
 
   Future<void> _openAbout() =>
@@ -640,50 +634,32 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                       },
                       child: PageView.builder(
                         controller: _pageController,
-                        allowImplicitScrolling: true,
                         physics: lockPageSwipe
                             ? const NeverScrollableScrollPhysics()
-                            : null,
+                            : const _CrispPageScrollPhysics(),
                         itemCount: totalPagesCount,
                         onPageChanged: (index) {
                           final page = index + 1;
                           if (_hasActiveSelection) {
                             setState(() => _hasActiveSelection = false);
                           }
-                          final currentHighlight = _highlightedAyahNotifier.value;
+                          final currentHighlight =
+                              _highlightedAyahNotifier.value;
                           if (currentHighlight != null &&
                               currentHighlight.pageNumber != page) {
                             _highlightedAyahNotifier.value = null;
                           }
-                          _currentPageNotifier.value = page;
                           _pendingSettledPage = page;
                           if (!_isPageScrolling) {
                             _flushSettledPageWork();
                           }
                         },
-                      itemBuilder: (context, index) {
+                        itemBuilder: (context, index) {
                         final page = index + 1;
-                        final pageKey = _pageKeys.putIfAbsent(
-                          page,
-                          GlobalKey<MushafPageState>.new,
-                        );
                         return ListenableBuilder(
-                          listenable: Listenable.merge([
-                            _controller.pageListenable(page),
-                            _highlightedAyahNotifier,
-                          ]),
+                          listenable: _controller.pageListenable(page),
                           builder: (context, _) {
-                            final highlight = _highlightedAyahNotifier.value;
-                            final pageHighlight =
-                                highlight != null && highlight.pageNumber == page
-                                    ? (
-                                        surah: highlight.surah,
-                                        verse: highlight.verse,
-                                        token: highlight.token,
-                                      )
-                                    : null;
                             return MushafPage(
-                              key: pageKey,
                               pageNumber: page,
                               sp: sp,
                               h: 1.0,
@@ -698,7 +674,8 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
                               maskUnrevealedAyahs: _controller.isSelfTestActive,
                               revealedGlobalAyahs:
                                   _controller.revealedGlobalAyahs,
-                              highlightedAyah: pageHighlight,
+                              highlightedAyahListenable:
+                                  _highlightedAyahNotifier,
                               onAyahHighlightCompleted: (token) {
                                 if (_highlightedAyahNotifier.value?.token ==
                                     token) {
@@ -796,4 +773,23 @@ class _QuranPageState extends State<QuranPage> with WidgetsBindingObserver {
     _cachedQcfTheme = built;
     return built;
   }
+}
+
+class _CrispPageScrollPhysics extends PageScrollPhysics {
+  const _CrispPageScrollPhysics({super.parent});
+
+  static final SpringDescription _crispSpring =
+      SpringDescription.withDampingRatio(
+    mass: 0.5,
+    stiffness: 220.0,
+    ratio: 1.05,
+  );
+
+  @override
+  _CrispPageScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _CrispPageScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  SpringDescription get spring => _crispSpring;
 }

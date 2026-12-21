@@ -44,6 +44,9 @@ class MushafWordHitTester {
   List<WordHitBox>? _verseEndBoxes;
   Size? _cachedParagraphSize;
 
+  bool get hasEntries =>
+      _wordEntries.isNotEmpty || _verseEndEntries.isNotEmpty;
+
   /// Updates the span entries for the current page and resets cached boxes
   /// when the lists change.
   void setEntries(
@@ -59,11 +62,18 @@ class MushafWordHitTester {
     invalidate();
   }
 
-  /// Clears cached bounding boxes (call when page, scale, or theme changes).
+  /// Clears cached bounding boxes (call when scale or layout changes).
   void invalidate() {
     _boxes = null;
     _verseEndBoxes = null;
     _cachedParagraphSize = null;
+  }
+
+  /// Clears both entries and cached bounding boxes (call when page content changes).
+  void clearEntries() {
+    _wordEntries = const [];
+    _verseEndEntries = const [];
+    invalidate();
   }
 
   /// Returns cached rendered [WordHitBox] bounds for words in
